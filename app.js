@@ -2152,6 +2152,32 @@ document.addEventListener("focusout", (event) => {
 document.querySelector("#view-portfolio").addEventListener("click", () => setView("list"));
 document.querySelector("#view-dashboard").addEventListener("click", () => setView("dashboard"));
 
+function scrollContentByKey(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+  const key = event.key;
+  const moves = key === "ArrowDown" || key === "ArrowUp" || key === "PageDown" || key === "PageUp" || key === "Home" || key === "End" || key === " ";
+  if (!moves) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']")) return;
+  if (key === " " && target instanceof Element && target.closest("button, a")) return;
+  if (dialog.open || isSettingsOpen()) return;
+  const app = document.querySelector("#app");
+  if (!app) return;
+  const page = Math.max(app.clientHeight - 48, 48);
+  let top = 0;
+  if (key === "ArrowDown") top = 48;
+  else if (key === "ArrowUp") top = -48;
+  else if (key === "PageDown") top = page;
+  else if (key === "PageUp") top = -page;
+  else if (key === " ") top = event.shiftKey ? -page : page;
+  else if (key === "Home") top = -app.scrollHeight;
+  else top = app.scrollHeight;
+  event.preventDefault();
+  app.scrollBy({ top, left: 0 });
+}
+
+document.addEventListener("keydown", scrollContentByKey);
+
 state.list = loadList();
 state.valuesHidden = loadValuesHidden();
 applyValueVisibility();

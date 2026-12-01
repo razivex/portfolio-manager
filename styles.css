@@ -9,26 +9,28 @@
 
 * { box-sizing: border-box; }
 
-html {
-  /* Reserve the scrollbar slot so centered and fixed items stay put. */
-  scrollbar-gutter: stable;
+html, body {
+  height: 100%;
+  overflow: hidden;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
   font-family: "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
   background: #0f1419;
-  padding-bottom: 36px;
   -webkit-font-smoothing: antialiased;
 }
 
 button, input { font: inherit; }
 
 .nav {
-  position: sticky;
-  top: 0;
+  position: relative;
+  flex: none;
+  width: 100%;
   z-index: 50;
   display: grid;
   grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
@@ -244,6 +246,7 @@ body.values-hidden .values-toggle__closed { display: block; }
 .settings-overlay[hidden] { display: none; }
 
 body.settings-open { overflow: hidden; }
+body.settings-open #app { overflow: hidden; }
 
 .settings-view {
   width: min(720px, calc(100vw - 48px));
@@ -674,8 +677,17 @@ input.allocation-menu__value {
   background: var(--blue);
 }
 
+/* The navbar stays full width. Only this region scrolls, and it keeps its scrollbar slot. */
+#app {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
 .gate {
-  min-height: calc(100vh - 52px);
+  min-height: 100%;
   display: grid;
   place-items: center;
   align-content: center;
