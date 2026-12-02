@@ -674,6 +674,7 @@ function moveDeficitRows(list, ranked) {
 
 function syncPriority(options) {
   if (!state.list) return;
+  paintAllocationDeviation();
   if (state.view === "dashboard") {
     paintDashboard();
     return;
@@ -704,7 +705,7 @@ function syncPriority(options) {
 
 function totalView() {
   const display = currentCurrency();
-  if (state.list.assets.length === 0) return { text: `Total · ${formatMoney(0, display)}`, value: 0 };
+  if (state.list.assets.length === 0) return { text: formatMoney(0, display), value: 0 };
   let sum = 0;
   let ready = 0;
   let pending = false;
@@ -715,9 +716,118 @@ function totalView() {
     sum += priced.value;
     ready += 1;
   }
-  if (ready === 0 && pending) return { text: "Total · …", value: null };
-  if (ready === 0) return { text: "Total · —", value: null };
-  return { text: `Total · ${formatMoney(sum, display)}`, value: sum };
+  if (ready === 0 && pending) return { text: "…", value: null };
+  if (ready === 0) return { text: "—", value: null };
+  return { text: formatMoney(sum, display), value: sum };
+}
+
+const PAD_INFO = "Portfolio Allocation Deviation is how far the current mix is from your class targets and grades. It is not a gain, a loss, or a signal to sell.";
+
+function portfolioAllocationDeviation() {
+  if (!state.list) return { status: "incomplete" };
+  const allocation = currentAllocation();
+  const cents = ALLOCATION_IDS.map((id) => allocationCents(allocation[id]));
+  if (cents.reduce((sum, value) => sum + value, 0) !== 10000) return { status: "incomplete" };
+
+  const rows = state.list.assets.map((asset) => {
+    const grade = Number(asset.grade);
+    const score = Number.isFinite(grade) && grade > 0 ? grade : 0;
+    const amount = amountNumber(asset);
+    let value = 0;
+    let priced = true;
+    if (amount > 0) {
+      const quote = pricedPosition(asset);
+      if (quote.status !== "ready" || !Number.isFinite(quote.value) || quote.value < 0) priced = false;
+      else value = quote.value;
+    }
+    return {
+      classId: CLASS_BY_TYPE[asset.type] || null,
+      score,
+      value: value > 0 ? value : 0,
+      priced,
+    };
+  });
+
+  const byClass = new Map();
+  rows.forEach((row) => {
+    if (!row.classId || !(row.score > 0)) return;
+    if (!byClass.has(row.classId)) byClass.set(row.classId, []);
+    byClass.get(row.classId).push(row);
+  });
+  for (let index = 0; index < ALLOCATION_IDS.length; index += 1) {
+    if (cents[index] <= 0) continue;
+    const members = byClass.get(ALLOCATION_IDS[index]);
+    if (!members || !members.length) return { status: "ungraded" };
+  }
+  if (rows.some((row) => !row.priced)) return { status: "unpriced" };
+  const portfolioValue = rows.reduce((sum, row) => sum + row.value, 0);
+  if (!(portfolioValue > 0)) return { status: "unpriced" };
+
+  let distance = 0;
+  byClass.forEach((members, classId) => {
+    const classTarget = allocationCents(allocation[classId]) / 10000;
+    if (!(classTarget > 0)) return;
+    const gradeSum = members.reduce((sum, row) => sum + row.score, 0);
+    if (!(gradeSum > 0)) return;
+    members.forEach((row) => {
+      const target = classTarget * (row.score / gradeSum);
+      const actual = row.value / portfolioValue;
+      distance += Math.abs(actual - target);
+    });
+  });
+  return { status: "ready", value: distance / 2 };
+}
+
+function formatPad(value) {
+  const rounded = (value * 100).toFixed(1);
+  if (rounded === "0.0" || rounded === "-0.0") return "0%";
+  return `${rounded}%`;
+}
+
+function padReason(status) {
+  if (status === "ungraded") return "Set a grade above 0 in every class that has a target.";
+  if (status === "unpriced") return "Waiting for a price on each holding with an amount.";
+  return "Set the class targets so they add up to 100%.";
+}
+
+function paintAllocationDeviation() {
+  const valueEl = document.querySelector("#pad-value");
+  const fill = document.querySelector(".worth__meter-fill");
+  if (!valueEl) return;
+  const result = portfolioAllocationDeviation();
+  if (result.status !== "ready") {
+    valueEl.textContent = "—";
+    valueEl.removeAttribute("data-pad");
+    valueEl.title = padReason(result.status);
+    valueEl.setAttribute("aria-label", `Portfolio allocation deviation unavailable. ${valueEl.title}`);
+    if (fill) fill.style.width = "0%";
+    return;
+  }
+  const label = formatPad(result.value);
+  valueEl.textContent = label;
+  valueEl.dataset.pad = String(result.value);
+  const detail = label === "0%"
+    ? "The current mix matches the target allocation."
+    : `The current mix is ${label} away from the target allocation.`;
+  valueEl.title = `${detail} This is not a gain or a loss.`;
+  valueEl.setAttribute("aria-label", `Portfolio allocation deviation ${label}. ${valueEl.title}`);
+  if (fill) fill.style.width = `${Math.max(0, Math.min(100, result.value * 100))}%`;
+}
+
+function worthIcon(pathD, extra) {
+  const svg = svgEl("svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = svgEl("path");
+  path.setAttribute("d", pathD);
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "1.8");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  if (extra) svg.append(extra);
+  return svg;
 }
 
 function formatUpdatedAt(date) {
@@ -917,6 +1027,7 @@ function applyQuotes(options) {
   if (updated) updated.textContent = formatUpdatedAt(state.updatedAt);
   const note = document.querySelector("#price-note");
   if (note) paintTotal(note, totalView());
+  paintAllocationDeviation();
   if (state.view === "dashboard") {
     paintDashboard();
     return;
@@ -1099,10 +1210,34 @@ function renderGate() {
 }
 
 function totalCard() {
-  const head = el("div", "board-head");
-  const note = el("p", "total");
+  const head = el("div", "board-head worth");
+  const block = el("div", "worth__value-block");
+  const mark = el("div", "worth__mark");
+  mark.append(worthIcon("M4 8.5V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.5M4 8.5h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9zM16 13.5h.01"));
+  const copy = el("div", "worth__value-copy");
+  copy.append(el("p", "worth__label", "Total portfolio value"));
+  const note = el("p", "total worth__value");
   note.id = "price-note";
-  head.append(note);
+  copy.append(note);
+  block.append(mark, copy);
+
+  const pad = el("div", "worth__pad");
+  pad.append(el("p", "worth__label", "Portfolio allocation deviation"));
+  const row = el("div", "worth__pad-row");
+  const value = el("p", "worth__pad-value", "—");
+  value.id = "pad-value";
+  const info = el("button", "worth__info");
+  info.type = "button";
+  info.title = PAD_INFO;
+  info.setAttribute("aria-label", PAD_INFO);
+  info.append(worthIcon("M12 16v-4M12 8h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"));
+  row.append(value, info);
+  const meter = el("div", "worth__meter");
+  meter.setAttribute("aria-hidden", "true");
+  meter.append(el("span", "worth__meter-fill"));
+  pad.append(row, meter);
+
+  head.append(block, el("div", "worth__rule"), pad);
   return head;
 }
 

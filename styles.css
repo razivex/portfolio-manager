@@ -91,6 +91,7 @@ button, input { font: inherit; }
 .nav-add:focus-visible,
 .add-main:focus-visible,
 .icon-btn:focus-visible,
+.worth__info:focus-visible,
 .settings-toggle:focus-visible,
 .settings-view__close:focus-visible,
 .settings-menu__nav-item:focus-visible,
@@ -812,16 +813,124 @@ input.allocation-menu__value {
 }
 
 .board-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
+  gap: 24px;
   margin: 0 0 12px;
-  padding: 16px 20px;
+  padding: 8px 22px;
   background: #1a2332;
   border: 1px solid #2d3a4d;
   border-radius: 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
   color: #e7e9ea;
+}
+
+.worth__value-block {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.worth__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: white;
+}
+
+.worth__mark svg {
+  width: 26px;
+  height: 26px;
+}
+
+.worth__value-copy { min-width: 0; }
+
+.worth__label {
+  margin: 0 0 4px;
+  color: #9aa7b8;
+  font-size: 0.648rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.worth__rule {
+  justify-self: center;
+  align-self: stretch;
+  width: 1px;
+  background: #2d3a4d;
+}
+
+.worth__pad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-self: end;
+  min-width: 0;
+  text-align: right;
+}
+
+.worth__pad-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.worth__pad-value {
+  margin: 0;
+  color: #e7e9ea;
+  font-size: 1.53rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.worth__info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #9aa7b8;
+  cursor: help;
+}
+
+.worth__info svg {
+  width: 16px;
+  height: 16px;
+}
+
+.worth__info:hover { color: var(--blue); }
+
+.worth__meter {
+  width: 148px;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: #2d3a4d;
+  overflow: hidden;
+}
+
+.worth__meter-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--blue);
 }
 
 .total {
@@ -834,6 +943,15 @@ input.allocation-menu__value {
   font-variant-numeric: tabular-nums;
   transition: color 0.35s ease;
 }
+
+.worth__value {
+  --digit-h: 1.53rem;
+  font-size: 1.53rem;
+  line-height: 1;
+  text-align: left;
+}
+
+.worth__value .total-odometer { --digit-h: 1.53rem; }
 
 .total.tick-up { color: #3ddc84; }
 .total.tick-down { color: #ff6b7a; }
@@ -1333,6 +1451,12 @@ dialog::backdrop { background: rgba(4, 16, 40, 0.62); }
 
 @media (max-width: 720px) {
   .nav { padding: 0 12px 0 4px; }
+  .board-head { grid-template-columns: 1fr; justify-items: start; gap: 14px; }
+  .worth__rule { width: 100%; height: 1px; }
+  .worth__pad { align-items: flex-start; justify-self: start; text-align: left; }
+  .worth__value,
+  .worth__value .total-odometer,
+  .worth__pad-value { --digit-h: 1.215rem; font-size: 1.215rem; }
   .dashboard-grid { grid-template-columns: 1fr; }
   .chart-layout { flex-direction: column; }
   .chart-legend { width: 100%; }
