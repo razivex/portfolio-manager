@@ -1,7 +1,8 @@
 const STORAGE_KEY = "portfolio-manager:list";
 const QUOTES_KEY = "portfolio-manager:quotes";
 const VALUES_KEY = "portfolio-manager:values-hidden";
-const CURRENCIES = ["BRL", "USD"];
+const CURRENCIES = ["BRL", "USD", "BTC"];
+const FX_CODES = ["BRL", "BTC"];
 const TYPE_LABEL = {
   "us-stock": "US stock",
   "us-reit": "US REIT",
@@ -329,14 +330,7 @@ function loadQuotes() {
     quotes.set(key, { price: quote.price, currency });
   }
   state.quotes = quotes;
-  const fx = { USD: 1 };
-  if (data.fx && typeof data.fx === "object") {
-    for (const code of ["BRL"]) {
-      const rate = Number(data.fx[code]);
-      if (Number.isFinite(rate) && rate > 0) fx[code] = rate;
-    }
-  }
-  state.fx = fx;
+  state.fx = readFx(data.fx);
   if (typeof data.updatedAt === "string") {
     const date = new Date(data.updatedAt);
     if (!Number.isNaN(date.getTime())) state.updatedAt = date;
@@ -348,9 +342,18 @@ function loadQuotes() {
   }
 }
 
-function saveQuotes() {
+function readFx(source) {
   const fx = { USD: 1 };
-  if (Number.isFinite(state.fx.BRL) && state.fx.BRL > 0) fx.BRL = state.fx.BRL;
+  if (!source || typeof source !== "object") return fx;
+  for (const code of FX_CODES) {
+    const rate = Number(source[code]);
+    if (Number.isFinite(rate) && rate > 0) fx[code] = rate;
+  }
+  return fx;
+}
+
+function saveQuotes() {
+  const fx = readFx(state.fx);
   const payload = {
     version: 1,
     updatedAt: state.updatedAt instanceof Date && !Number.isNaN(state.updatedAt.getTime()) ? state.updatedAt.toISOString() : null,
@@ -426,8 +429,18 @@ function setAllocation(id, raw) {
   syncPriority();
 }
 
+function formatBitcoin(value) {
+  const negative = value < 0;
+  const text = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 8,
+  }).format(Math.abs(value));
+  return `${negative ? "-" : ""}₿${text}`;
+}
+
 function formatMoney(value, currency) {
   if (!Number.isFinite(value)) return "—";
+  if (currency === "BTC") return formatBitcoin(value);
   const digits = value >= 1 ? 2 : value >= 0.01 ? 4 : 6;
   const locale = currency === "BRL" ? "pt-BR" : "en-US";
   return new Intl.NumberFormat(locale, {
@@ -1761,11 +1774,12 @@ async function refreshPrices() {
     const us = assets.filter((asset) => asset.tv && asset.type.startsWith("us-")).map((asset) => asset.tv);
     const br = assets.filter((asset) => asset.tv && asset.type.startsWith("br-")).map((asset) => asset.tv);
     const coins = assets.filter((asset) => asset.coinId).map((asset) => asset.coinId);
+    const rateIds = [...new Set(["bitcoin", ...coins])];
     const [usQuotes, brQuotes, fx, cryptoQuotes] = await Promise.all([
       quoteListed("america", us, controller.signal).catch(() => null),
       quoteListed("brazil", br, controller.signal).catch(() => null),
       quoteFx(controller.signal).catch(() => null),
-      quoteCrypto(coins, controller.signal).catch(() => null),
+      quoteCrypto(rateIds, controller.signal).catch(() => null),
     ]);
     if (controller.signal.aborted || seq !== refreshSeq) return;
     let dirty = false;
@@ -1779,13 +1793,16 @@ async function refreshPrices() {
       }
     }
     for (const quote of cryptoQuotes || []) {
+      if (quote.coinId === "bitcoin" && Number.isFinite(quote.price) && quote.price > 0) {
+        state.fx.BTC = 1 / quote.price;
+      }
       const asset = assets.find((item) => item.coinId === quote.coinId);
       if (!asset) continue;
       state.quotes.set(assetKey(asset), { price: quote.price, currency: "USD" });
       asset.currency = "USD";
     }
     if (fx) state.fx = { ...state.fx, ...fx };
-    const arrived = [us.length ? usQuotes : null, br.length ? brQuotes : null, coins.length ? cryptoQuotes : null, fx];
+    const arrived = [us.length ? usQuotes : null, br.length ? brQuotes : null, cryptoQuotes, fx];
     if (arrived.some((group) => group != null)) state.updatedAt = new Date();
     if (dirty) save();
     saveQuotes();

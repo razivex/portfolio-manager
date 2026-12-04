@@ -10,7 +10,7 @@ Search adds a holding. Each row stores an amount, up to 8 decimal places, and a 
 
 Settings holds three choices:
 
-- Currency is BRL or USD. Prices are converted into that currency.
+- Currency is BRL, USD, or BTC. Prices are converted into that currency. Bitcoin uses the dollar price of one BTC.
 - Allocation is the target share of each class. The seven class targets together cannot pass 100%.
 - Backup exports or imports the currency, the class targets, and each holding's amount and grade.
 
