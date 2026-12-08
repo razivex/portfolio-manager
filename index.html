@@ -17,27 +17,27 @@
         </svg>
       </div>
       <div class="brand">
-        <strong>Portfolio</strong>
+        <strong data-i18n="appName">Portfolio</strong>
       </div>
     </div>
-    <div id="view-bar" class="view-bar" role="tablist" aria-label="View" hidden>
+    <div id="view-bar" class="view-bar" role="tablist" data-i18n="viewLabel" data-i18n-attr="aria-label" aria-label="View" hidden>
       <button type="button" class="view-bar__option" id="view-portfolio" role="tab" aria-selected="true" aria-controls="app">
         <svg class="view-bar__icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M8 7V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
           <rect x="3" y="7" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
           <path d="M3 12h18" fill="none" stroke="currentColor" stroke-width="2" />
         </svg>
-        <span>Portfolio</span>
+        <span data-i18n="portfolio">Portfolio</span>
       </button>
       <button type="button" class="view-bar__option" id="view-dashboard" role="tab" aria-selected="false" aria-controls="app">
         <svg class="view-bar__icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 19V10M10 19V5M16 19v-6M21 19H3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
         </svg>
-        <span>Dashboard</span>
+        <span data-i18n="dashboard">Dashboard</span>
       </button>
     </div>
     <div class="nav-actions">
-      <button type="button" id="nav-add" class="nav-add" hidden>Add asset</button>
+      <button type="button" id="nav-add" class="nav-add" data-i18n="addAsset" hidden>Add asset</button>
       <button type="button" id="values-toggle" class="values-toggle" aria-pressed="false" aria-label="Hide values" title="Hide values">
         <svg class="values-toggle__icon values-toggle__open" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -52,6 +52,9 @@
         type="button"
         id="settings-toggle"
         class="settings-toggle"
+        data-i18n="settings"
+        data-i18n-attr="aria-label"
+        data-i18n-title="settings"
         aria-label="Settings"
         title="Settings"
         aria-pressed="false"
@@ -69,7 +72,7 @@
   <footer class="page-footer">
     <p id="updated-at">Last Updated At: —</p>
   </footer>
-  <nav class="social-links" aria-label="Social links">
+  <nav class="social-links" data-i18n="social" data-i18n-attr="aria-label" aria-label="Social links">
     <a href="https://x.com/AndreRvza" target="_blank" rel="noopener noreferrer" aria-label="X — AndreRvza">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
@@ -84,10 +87,10 @@
   <dialog id="search-dialog" aria-labelledby="search-title">
     <div class="search-card">
       <div class="search-head">
-        <h2 id="search-title">Add asset</h2>
-        <button type="button" id="search-close" class="icon-btn" aria-label="Close">×</button>
+        <h2 id="search-title" data-i18n="addAsset">Add asset</h2>
+        <button type="button" id="search-close" class="icon-btn" data-i18n="close" data-i18n-attr="aria-label" aria-label="Close">×</button>
       </div>
-      <input id="search-input" type="search" placeholder="Search stocks, REITs, ETFs, FIIs, or crypto" autocomplete="off" spellcheck="false" />
+      <input id="search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Search stocks, REITs, ETFs, FIIs, or crypto" autocomplete="off" spellcheck="false" />
       <p id="search-status" class="hint"></p>
       <ul id="search-results"></ul>
     </div>
@@ -102,21 +105,33 @@
       tabindex="-1"
     >
       <div class="settings-view__header">
-        <h1 id="settingsTitle">Settings</h1>
-        <button id="settingsCloseBtn" class="settings-view__close" type="button" aria-label="Close">×</button>
+        <h1 id="settingsTitle" data-i18n="settings">Settings</h1>
+        <button id="settingsCloseBtn" class="settings-view__close" type="button" data-i18n="close" data-i18n-attr="aria-label" aria-label="Close">×</button>
       </div>
-      <div id="settingsMenu" class="settings-menu" aria-label="Settings">
+      <div id="settingsMenu" class="settings-menu" data-i18n="settings" data-i18n-attr="aria-label" aria-label="Settings">
         <nav class="settings-menu__nav" role="tablist" aria-orientation="vertical">
           <button
-            id="settingsNavCurrency"
+            id="settingsNavLanguage"
             class="settings-menu__nav-item is-active"
             type="button"
             role="tab"
-            data-settings-panel="currency"
+            data-settings-panel="language"
             aria-selected="true"
+            aria-controls="settingsPanelLanguage"
+          >
+            <span class="settings-menu__label" data-i18n="language">Language</span>
+            <span id="settingsLangFlag" class="settings-menu__flag settings-menu__flag--en" aria-hidden="true"></span>
+          </button>
+          <button
+            id="settingsNavCurrency"
+            class="settings-menu__nav-item"
+            type="button"
+            role="tab"
+            data-settings-panel="currency"
+            aria-selected="false"
             aria-controls="settingsPanelCurrency"
           >
-            <span class="settings-menu__label">Currency</span>
+            <span class="settings-menu__label" data-i18n="currency">Currency</span>
             <span id="settingsCurrencyValue" class="settings-menu__value">BRL</span>
           </button>
           <button
@@ -128,7 +143,7 @@
             aria-selected="false"
             aria-controls="settingsPanelAllocation"
           >
-            <span class="settings-menu__label">Allocation</span>
+            <span class="settings-menu__label" data-i18n="allocation">Allocation</span>
           </button>
           <button
             id="settingsNavBackup"
@@ -139,27 +154,67 @@
             aria-selected="false"
             aria-controls="settingsPanelBackup"
           >
-            <span class="settings-menu__label">Backup</span>
+            <span class="settings-menu__label" data-i18n="backup">Backup</span>
           </button>
         </nav>
         <div class="settings-menu__panels">
+          <section
+            id="settingsPanelLanguage"
+            class="settings-menu__panel"
+            role="tabpanel"
+            aria-labelledby="settingsNavLanguage"
+          >
+            <div id="langMenu" class="notifications-menu lang-menu" role="radiogroup" data-i18n="language" data-i18n-attr="aria-label" aria-label="Language">
+              <button
+                class="notifications-menu__option lang-menu__option lang-menu__option--en is-selected"
+                type="button"
+                data-lang="en"
+                role="radio"
+                aria-checked="true"
+                aria-label="English"
+              >
+                <span class="notifications-menu__header">
+                  <span class="notifications-menu__label">English</span>
+                  <span class="settings-choice__symbol lang-menu__flag" aria-hidden="true"></span>
+                </span>
+                <span class="notifications-menu__desc">EN</span>
+              </button>
+              <button
+                class="notifications-menu__option lang-menu__option lang-menu__option--pt-BR"
+                type="button"
+                data-lang="pt-BR"
+                role="radio"
+                aria-checked="false"
+                aria-label="Português"
+              >
+                <span class="notifications-menu__header">
+                  <span class="notifications-menu__label">Português</span>
+                  <span class="settings-choice__symbol lang-menu__flag" aria-hidden="true"></span>
+                </span>
+                <span class="notifications-menu__desc">PT</span>
+              </button>
+            </div>
+          </section>
           <section
             id="settingsPanelCurrency"
             class="settings-menu__panel"
             role="tabpanel"
             aria-labelledby="settingsNavCurrency"
+            hidden
           >
-            <div id="currencyMenu" class="notifications-menu currency-menu" role="radiogroup" aria-label="Currency">
+            <div id="currencyMenu" class="notifications-menu currency-menu" role="radiogroup" data-i18n="currency" data-i18n-attr="aria-label" aria-label="Currency">
               <button
                 class="notifications-menu__option currency-menu__option is-selected"
                 type="button"
                 data-currency="BRL"
                 role="radio"
                 aria-checked="true"
+                data-i18n="currencyBrl"
+                data-i18n-attr="aria-label"
                 aria-label="Brazilian Real"
               >
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">Brazilian Real</span>
+                  <span class="notifications-menu__label" data-i18n="currencyBrl">Brazilian Real</span>
                   <span class="settings-choice__symbol currency-menu__symbol" aria-hidden="true">R$</span>
                 </span>
                 <span class="notifications-menu__desc">BRL</span>
@@ -170,10 +225,12 @@
                 data-currency="USD"
                 role="radio"
                 aria-checked="false"
+                data-i18n="currencyUsd"
+                data-i18n-attr="aria-label"
                 aria-label="US Dollar"
               >
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">US Dollar</span>
+                  <span class="notifications-menu__label" data-i18n="currencyUsd">US Dollar</span>
                   <span class="settings-choice__symbol currency-menu__symbol" aria-hidden="true">$</span>
                 </span>
                 <span class="notifications-menu__desc">USD</span>
@@ -184,10 +241,12 @@
                 data-currency="BTC"
                 role="radio"
                 aria-checked="false"
+                data-i18n="currencyBtc"
+                data-i18n-attr="aria-label"
                 aria-label="Bitcoin"
               >
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">Bitcoin</span>
+                  <span class="notifications-menu__label" data-i18n="currencyBtc">Bitcoin</span>
                   <span class="settings-choice__symbol currency-menu__symbol" aria-hidden="true">₿</span>
                 </span>
                 <span class="notifications-menu__desc">BTC</span>
@@ -201,62 +260,62 @@
             aria-labelledby="settingsNavAllocation"
             hidden
           >
-            <div id="allocationMenu" class="notifications-menu allocation-menu" role="group" aria-label="Allocation">
+            <div id="allocationMenu" class="notifications-menu allocation-menu" role="group" data-i18n="allocation" data-i18n-attr="aria-label" aria-label="Allocation">
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">US Stocks</span>
-                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" aria-label="Percentage" />
+                  <span class="notifications-menu__label" data-i18n="classUsStock">US Stocks</span>
+                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" data-i18n="percentage" data-i18n-attr="aria-label" data-i18n-title="typePercentage" aria-label="Percentage" title="Type a percentage" />
                 </span>
-                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="us-stock" aria-label="US Stocks allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
+                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="us-stock" data-i18n="allocUsStock" data-i18n-attr="aria-label" aria-label="US Stocks allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
               </div>
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">US ETFs</span>
-                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" aria-label="Percentage" />
+                  <span class="notifications-menu__label" data-i18n="classUsEtf">US ETFs</span>
+                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" data-i18n="percentage" data-i18n-attr="aria-label" data-i18n-title="typePercentage" aria-label="Percentage" title="Type a percentage" />
                 </span>
-                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="us-etf" aria-label="US ETFs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
+                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="us-etf" data-i18n="allocUsEtf" data-i18n-attr="aria-label" aria-label="US ETFs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
               </div>
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">US REITs</span>
-                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" aria-label="Percentage" />
+                  <span class="notifications-menu__label" data-i18n="classUsReit">US REITs</span>
+                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" data-i18n="percentage" data-i18n-attr="aria-label" data-i18n-title="typePercentage" aria-label="Percentage" title="Type a percentage" />
                 </span>
-                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="us-reit" aria-label="US REITs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
+                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="us-reit" data-i18n="allocUsReit" data-i18n-attr="aria-label" aria-label="US REITs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
               </div>
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">BR Stocks</span>
-                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" aria-label="Percentage" />
+                  <span class="notifications-menu__label" data-i18n="classBrStock">BR Stocks</span>
+                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" data-i18n="percentage" data-i18n-attr="aria-label" data-i18n-title="typePercentage" aria-label="Percentage" title="Type a percentage" />
                 </span>
-                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="br-stock" aria-label="BR Stocks allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
+                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="br-stock" data-i18n="allocBrStock" data-i18n-attr="aria-label" aria-label="BR Stocks allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
               </div>
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">BR ETFs</span>
-                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" aria-label="Percentage" />
+                  <span class="notifications-menu__label" data-i18n="classBrEtf">BR ETFs</span>
+                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" data-i18n="percentage" data-i18n-attr="aria-label" data-i18n-title="typePercentage" aria-label="Percentage" title="Type a percentage" />
                 </span>
-                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="br-etf" aria-label="BR ETFs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
+                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="br-etf" data-i18n="allocBrEtf" data-i18n-attr="aria-label" aria-label="BR ETFs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
               </div>
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">BR FIIs</span>
-                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" aria-label="Percentage" />
+                  <span class="notifications-menu__label" data-i18n="classBrFii">BR FIIs</span>
+                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" data-i18n="percentage" data-i18n-attr="aria-label" data-i18n-title="typePercentage" aria-label="Percentage" title="Type a percentage" />
                 </span>
-                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="br-fii" aria-label="BR FIIs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
+                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="br-fii" data-i18n="allocBrFii" data-i18n-attr="aria-label" aria-label="BR FIIs allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
               </div>
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">Crypto</span>
-                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" aria-label="Percentage" />
+                  <span class="notifications-menu__label" data-i18n="classCrypto">Crypto</span>
+                  <input class="allocation-menu__value" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.00%" data-i18n="percentage" data-i18n-attr="aria-label" data-i18n-title="typePercentage" aria-label="Percentage" title="Type a percentage" />
                 </span>
-                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="crypto" aria-label="Crypto allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
+                <input class="allocation-menu__slider" type="range" min="0" max="100" step="0.01" value="0" data-allocation="crypto" data-i18n="allocCrypto" data-i18n-attr="aria-label" aria-label="Crypto allocation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%" />
               </div>
               <div class="allocation-total">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">Allocated</span>
+                  <span class="notifications-menu__label" data-i18n="allocated">Allocated</span>
                   <span id="allocationTotalValue" class="allocation-menu__value">0.00%</span>
                 </span>
-                <div id="allocationTotalMeter" class="allocation-total__track" role="meter" aria-label="Allocated" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%">
+                <div id="allocationTotalMeter" class="allocation-total__track" role="meter" data-i18n="allocated" data-i18n-attr="aria-label" aria-label="Allocated" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0.00" aria-valuetext="0.00%">
                   <div id="allocationTotalFill" class="allocation-total__fill"></div>
                 </div>
               </div>
@@ -269,20 +328,20 @@
             aria-labelledby="settingsNavBackup"
             hidden
           >
-            <div id="backupMenu" class="notifications-menu backup-menu" role="group" aria-label="Backup">
+            <div id="backupMenu" class="notifications-menu backup-menu" role="group" data-i18n="backup" data-i18n-attr="aria-label" aria-label="Backup">
               <div class="notifications-menu__option backup-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">Export backup</span>
-                  <button id="backupExport" class="backup-menu__button" type="button">Export</button>
+                  <span class="notifications-menu__label" data-i18n="exportBackup">Export backup</span>
+                  <button id="backupExport" class="backup-menu__button" type="button" data-i18n="export">Export</button>
                 </span>
-                <span class="notifications-menu__desc">Save currency, allocation, and each holding's amount and grade.</span>
+                <span class="notifications-menu__desc" data-i18n="exportDesc">Save currency, allocation, and each holding's amount and grade.</span>
               </div>
               <div class="notifications-menu__option backup-menu__option">
                 <span class="notifications-menu__header">
-                  <span class="notifications-menu__label">Import backup</span>
-                  <button id="backupImport" class="backup-menu__button" type="button">Import</button>
+                  <span class="notifications-menu__label" data-i18n="importBackup">Import backup</span>
+                  <button id="backupImport" class="backup-menu__button" type="button" data-i18n="import">Import</button>
                 </span>
-                <span class="notifications-menu__desc">Replace the portfolio with a backup file.</span>
+                <span class="notifications-menu__desc" data-i18n="importDesc">Replace the portfolio with a backup file.</span>
               </div>
               <p id="backupStatus" class="backup-menu__status" role="status"></p>
             </div>
@@ -292,6 +351,7 @@
       </div>
     </div>
   </div>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

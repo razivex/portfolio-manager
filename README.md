@@ -8,8 +8,9 @@ Open `index.html` in the browser. Nothing else has to be running.
 
 Search adds a holding. Each row stores an amount, up to 8 decimal places, and a grade from 0 to 10. The grade is how large that holding should be inside its class. A grade of 8 next to grades of 5 and 2 should hold 8/15 of the class.
 
-Settings holds three choices:
+Settings holds four choices:
 
+- Language is English or Brazilian Portuguese. English is the default until a choice is saved.
 - Currency is BRL, USD, or BTC. Prices are converted into that currency. Bitcoin uses the dollar price of one BTC.
 - Allocation is the target share of each class. The seven class targets together cannot pass 100%.
 - Backup exports or imports the currency, the class targets, and each holding's amount and grade.

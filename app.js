@@ -33,14 +33,23 @@ const CLASS_BY_TYPE = {
   "br-fii": "br-fii",
   crypto: "crypto",
 };
-const CLASS_LABEL = {
-  "us-stock": "US Stocks",
-  "us-etf": "US ETFs",
-  "us-reit": "US REITs",
-  "br-stock": "BR Stocks",
-  "br-etf": "BR ETFs",
-  "br-fii": "BR FIIs",
-  crypto: "Crypto",
+const CLASS_I18N = {
+  "us-stock": "classUsStock",
+  "us-etf": "classUsEtf",
+  "us-reit": "classUsReit",
+  "br-stock": "classBrStock",
+  "br-etf": "classBrEtf",
+  "br-fii": "classBrFii",
+  crypto: "classCrypto",
+};
+const TYPE_I18N = {
+  "us-stock": "typeUsStock",
+  "us-reit": "typeUsReit",
+  "us-etf": "typeUsEtf",
+  "br-stock": "typeBrStock",
+  "br-fii": "typeBrFii",
+  "br-etf": "typeBrEtf",
+  crypto: "typeCrypto",
 };
 const CLASS_COLOR = {
   "us-stock": "#0d4eb8",
@@ -53,6 +62,7 @@ const CLASS_COLOR = {
 };
 const ASSET_COLORS = ["#0d4eb8", "#1f7a4d", "#5b4d8a", "#3d7ad6", "#2a9a8a", "#9ec0f0", "#8fbfa3", "#c4b6e0", "#1f6f8a", "#7a6bb5", "#4d8fbf", "#3d6b4f"];
 const SETTINGS_PANELS = {
+  language: "settingsPanelLanguage",
   currency: "settingsPanelCurrency",
   allocation: "settingsPanelAllocation",
   backup: "settingsPanelBackup",
@@ -69,7 +79,7 @@ const state = {
   searchAbort: null,
   valuesHidden: false,
   draftAllocation: defaultAllocation(),
-  settingsPanel: "currency",
+  settingsPanel: "language",
   view: "list",
 };
 
@@ -79,6 +89,8 @@ const searchStatus = document.querySelector("#search-status");
 const searchResults = document.querySelector("#search-results");
 let pollTimer = 0;
 let searchTimer = 0;
+let searchMode = "hint";
+let latestSearch = null;
 let refreshSeq = 0;
 let refreshController = null;
 
@@ -89,11 +101,26 @@ function el(tag, className, text) {
   return node;
 }
 
+function typeLabel(type) {
+  return t(TYPE_I18N[type] || "typeCrypto");
+}
+
+function classLabel(id) {
+  return t(CLASS_I18N[id] || "classCrypto");
+}
+
+function widestTypeLabel() {
+  return Object.keys(TYPE_LABEL).reduce((widest, type) => {
+    const label = typeLabel(type);
+    return label.length > widest.length ? label : widest;
+  }, "");
+}
+
 function typeBadge(type) {
   const badge = el("span", `badge badge-${type}`);
-  const sizer = el("span", "badge-sizer", TYPE_LABEL["us-stock"]);
+  const sizer = el("span", "badge-sizer", widestTypeLabel());
   sizer.setAttribute("aria-hidden", "true");
-  badge.append(el("span", "badge-label", TYPE_LABEL[type]), sizer);
+  badge.append(el("span", "badge-label", typeLabel(type)), sizer);
   return badge;
 }
 
@@ -478,7 +505,7 @@ function pricedPosition(asset) {
       status: "missing",
       position: "—",
       price: formatMoney(quote.price, native || "USD"),
-      native: "Rate unavailable",
+      native: t("rateUnavailable"),
     };
   }
   const value = converted * amount;
@@ -493,8 +520,8 @@ function pricedPosition(asset) {
 
 function priceView(asset) {
   const priced = pricedPosition(asset);
-  if (priced.status === "pending") return { position: "…", price: "…", native: "Fetching price" };
-  if (priced.status === "missing" && !priced.position) return { position: "—", price: "—", native: "Price unavailable" };
+  if (priced.status === "pending") return { position: "…", price: "…", native: t("fetchingPrice") };
+  if (priced.status === "missing" && !priced.position) return { position: "—", price: "—", native: t("priceUnavailable") };
   return priced;
 }
 
@@ -596,8 +623,8 @@ function paintDeficit(asset, entry, best) {
   if (!entry || !Number.isFinite(entry.priority)) {
     box.classList.add("is-empty");
     indexEl.textContent = "—";
-    box.title = "Set this class above 0% in Allocation and this grade above 0.";
-    box.setAttribute("aria-label", `No allocation deficit for ${asset.symbol}`);
+    box.title = t("deficitEmpty");
+    box.setAttribute("aria-label", t("deficitNone", { symbol: asset.symbol }));
     return;
   }
   const deficit = (entry.priority - 1) * 100;
@@ -608,9 +635,9 @@ function paintDeficit(asset, entry, best) {
   else if (deficit > 0) box.classList.add("is-over");
   else box.classList.add("is-met");
   const amount = `${Math.abs(deficit).toFixed(1)}%`;
-  const detail = deficit < 0 ? `${amount} below its target` : deficit > 0 ? `${amount} above its target` : "At its target";
-  box.title = top ? `Highest contribution priority. ${detail}.` : `${detail}.`;
-  box.setAttribute("aria-label", `${top ? "Highest contribution priority for" : "Allocation deficit for"} ${asset.symbol}. ${detail}.`);
+  const detail = deficit < 0 ? t("deficitBelow", { amount }) : deficit > 0 ? t("deficitAbove", { amount }) : t("deficitMet");
+  box.title = top ? t("deficitTopTitle", { detail }) : t("deficitTitle", { detail });
+  box.setAttribute("aria-label", top ? t("deficitTopLabel", { symbol: asset.symbol, detail }) : t("deficitLabel", { symbol: asset.symbol, detail }));
 }
 
 const DEFICIT_MOVE_MS = 960;
@@ -734,8 +761,6 @@ function totalView() {
   return { text: formatMoney(sum, display), value: sum };
 }
 
-const PAD_INFO = "Portfolio Allocation Deviation is how far the current mix is from your class targets and grades. It is not a gain, a loss, or a signal to sell.";
-
 function portfolioAllocationDeviation() {
   if (!state.list) return { status: "incomplete" };
   const allocation = currentAllocation();
@@ -798,9 +823,9 @@ function formatPad(value) {
 }
 
 function padReason(status) {
-  if (status === "ungraded") return "Set a grade above 0 in every class that has a target.";
-  if (status === "unpriced") return "Waiting for a price on each holding with an amount.";
-  return "Set the class targets so they add up to 100%.";
+  if (status === "ungraded") return t("padUngraded");
+  if (status === "unpriced") return t("padUnpriced");
+  return t("padIncomplete");
 }
 
 function paintAllocationDeviation() {
@@ -812,18 +837,16 @@ function paintAllocationDeviation() {
     valueEl.textContent = "—";
     valueEl.removeAttribute("data-pad");
     valueEl.title = padReason(result.status);
-    valueEl.setAttribute("aria-label", `Portfolio allocation deviation unavailable. ${valueEl.title}`);
+    valueEl.setAttribute("aria-label", t("padUnavailable", { reason: valueEl.title }));
     if (fill) fill.style.width = "0%";
     return;
   }
   const label = formatPad(result.value);
   valueEl.textContent = label;
   valueEl.dataset.pad = String(result.value);
-  const detail = label === "0%"
-    ? "The current mix matches the target allocation."
-    : `The current mix is ${label} away from the target allocation.`;
-  valueEl.title = `${detail} This is not a gain or a loss.`;
-  valueEl.setAttribute("aria-label", `Portfolio allocation deviation ${label}. ${valueEl.title}`);
+  const detail = label === "0%" ? t("padMatch") : t("padAway", { label });
+  valueEl.title = `${detail} ${t("padNotReturn")}`;
+  valueEl.setAttribute("aria-label", t("padSummary", { label, detail: valueEl.title }));
   if (fill) fill.style.width = `${Math.max(0, Math.min(100, result.value * 100))}%`;
 }
 
@@ -844,7 +867,7 @@ function worthIcon(pathD, extra) {
 }
 
 function formatUpdatedAt(date) {
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "Last Updated At: —";
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return t("lastUpdatedEmpty");
   const pad = (value) => String(value).padStart(2, "0");
   const day = pad(date.getDate());
   const month = pad(date.getMonth() + 1);
@@ -852,7 +875,7 @@ function formatUpdatedAt(date) {
   const hour = pad(date.getHours());
   const minute = pad(date.getMinutes());
   const second = pad(date.getSeconds());
-  return `Last Updated At: ${day}/${month}/${year} ${hour}:${minute}:${second}`;
+  return t("lastUpdated", { time: `${day}/${month}/${year} ${hour}:${minute}:${second}` });
 }
 
 const TOTAL_REEL_MIDDLE = 10;
@@ -1005,7 +1028,7 @@ function renderTotalOdometer(el, text, { instant = false, direction = 0 } = {}) 
     }
     paintTotalSymbol(node, char);
   });
-  el.setAttribute("aria-label", state.valuesHidden ? "Total hidden" : text);
+  el.setAttribute("aria-label", state.valuesHidden ? t("totalHidden") : text);
 }
 
 function paintTotal(el, view) {
@@ -1126,7 +1149,7 @@ function assetRow(asset) {
   identity.append(who);
   const quote = el("div", "quote");
   const price = el("p", "price", view.price);
-  price.title = "Price";
+  price.title = t("price");
   price.setAttribute("data-price-for", assetKey(asset));
   const sub = el("p", "native", view.native);
   sub.setAttribute("data-native-for", assetKey(asset));
@@ -1139,7 +1162,7 @@ function assetRow(asset) {
   amount.autocomplete = "off";
   amount.spellcheck = false;
   amount.placeholder = "0";
-  amount.setAttribute("aria-label", `Amount of ${asset.symbol}`);
+  amount.setAttribute("aria-label", t("amountOf", { symbol: asset.symbol }));
   amount.value = asset.amount == null ? "" : String(asset.amount);
   amount.addEventListener("input", () => {
     const clean = clampAmountText(amount.value);
@@ -1167,8 +1190,8 @@ function assetRow(asset) {
   grade.autocomplete = "off";
   grade.spellcheck = false;
   grade.placeholder = "0";
-  grade.title = "Grade from 0 to 10";
-  grade.setAttribute("aria-label", `Grade of ${asset.symbol}`);
+  grade.title = t("gradeHint");
+  grade.setAttribute("aria-label", t("gradeOf", { symbol: asset.symbol }));
   grade.value = asset.grade == null ? "" : String(asset.grade);
   grade.addEventListener("input", () => {
     const clean = clampGradeText(grade.value);
@@ -1191,8 +1214,8 @@ function assetRow(asset) {
   bindHoldingKeys(grade);
   const remove = el("button", "remove");
   remove.type = "button";
-  remove.setAttribute("aria-label", `Remove ${asset.symbol}`);
-  remove.title = "Remove";
+  remove.setAttribute("aria-label", t("removeOf", { symbol: asset.symbol }));
+  remove.title = t("remove");
   remove.append(trashIcon());
   remove.addEventListener("click", () => removeAsset(asset));
   const priority = el("div", "priority is-empty");
@@ -1201,7 +1224,7 @@ function assetRow(asset) {
   actions.append(amount, grade, priority, remove);
   const holding = el("div", "holding");
   const position = el("p", "position", view.position);
-  position.title = "Position";
+  position.title = t("position");
   position.setAttribute("data-position-for", assetKey(asset));
   holding.append(position, actions);
   row.append(identity, quote, holding);
@@ -1212,9 +1235,9 @@ function renderGate() {
   const main = document.querySelector("#app");
   const gate = el("section", "gate");
   if (state.brokenCache) {
-    gate.append(el("p", "gate-note", "The saved list could not be read. Add asset starts a new one."));
+    gate.append(el("p", "gate-note", t("brokenCache")));
   }
-  const button = el("button", "add-main", "Add asset");
+  const button = el("button", "add-main", t("addAsset"));
   button.type = "button";
   button.addEventListener("click", createList);
   gate.append(button);
@@ -1228,21 +1251,21 @@ function totalCard() {
   const mark = el("div", "worth__mark");
   mark.append(worthIcon("M4 8.5V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.5M4 8.5h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9zM16 13.5h.01"));
   const copy = el("div", "worth__value-copy");
-  copy.append(el("p", "worth__label", "Total portfolio value"));
+  copy.append(el("p", "worth__label", t("totalValue")));
   const note = el("p", "total worth__value");
   note.id = "price-note";
   copy.append(note);
   block.append(mark, copy);
 
   const pad = el("div", "worth__pad");
-  pad.append(el("p", "worth__label", "Portfolio allocation deviation"));
+  pad.append(el("p", "worth__label", t("padLabel")));
   const row = el("div", "worth__pad-row");
   const value = el("p", "worth__pad-value", "—");
   value.id = "pad-value";
   const info = el("button", "worth__info");
   info.type = "button";
-  info.title = PAD_INFO;
-  info.setAttribute("aria-label", PAD_INFO);
+  info.title = t("padInfo");
+  info.setAttribute("aria-label", t("padInfo"));
   info.append(worthIcon("M12 16v-4M12 8h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"));
   row.append(value, info);
   const meter = el("div", "worth__meter");
@@ -1262,10 +1285,10 @@ function renderList() {
   const panel = el("div", "panel");
   if (state.list.assets.length === 0) {
     const empty = el("div", "empty");
-    const add = el("button", "add-main add-inline", "Add asset");
+    const add = el("button", "add-main add-inline", t("addAsset"));
     add.type = "button";
     add.addEventListener("click", openSearch);
-    empty.append(el("p", null, "This list has no assets yet."), add);
+    empty.append(el("p", null, t("emptyList")), add);
     panel.append(empty);
   } else {
     rankHoldings();
@@ -1273,7 +1296,7 @@ function renderList() {
     state.list.assets.forEach((asset) => list.append(assetRow(asset)));
     panel.append(list);
   }
-  const assetCount = el("p", "note asset-count", `Number of Assets: ${state.list.assets.length}`);
+  const assetCount = el("p", "note asset-count", t("assetCount", { count: state.list.assets.length }));
   board.append(head, panel, assetCount);
   main.replaceChildren(board);
   document.querySelector("#nav-add").hidden = false;
@@ -1316,7 +1339,7 @@ function portfolioSlices() {
     .filter((item) => item.value > 0)
     .sort((a, b) => b.value - a.value || a.order - b.order)
     .map((item) => ({
-      label: CLASS_LABEL[item.id],
+      label: classLabel(item.id),
       color: CLASS_COLOR[item.id],
       share: total > 0 ? item.value / total : 0,
     }));
@@ -1335,7 +1358,7 @@ function goalSlices(slices) {
   const used = slices.reduce((sum, slice) => sum + slice.share, 0);
   const gap = 1 - used;
   if (gap > 0.0005) {
-    return slices.concat([{ label: "Unallocated", color: "#3d4b60", share: gap }]);
+    return slices.concat([{ label: t("unallocated"), color: "#3d4b60", share: gap, unallocated: true }]);
   }
   return slices;
 }
@@ -1347,7 +1370,7 @@ function classGoalSlices() {
     .filter((item) => item.share > 0)
     .sort((a, b) => b.share - a.share || a.order - b.order)
     .map((item) => ({
-      label: CLASS_LABEL[item.id],
+      label: classLabel(item.id),
       color: CLASS_COLOR[item.id],
       share: item.share,
     }));
@@ -1428,7 +1451,7 @@ function paintChart(kind, slices, emptyText) {
   const body = document.querySelector(`.chart-card[data-chart="${kind}"] .chart-body`);
   if (!body) return;
   body.replaceChildren();
-  const drawn = slices.filter((slice) => slice.label !== "Unallocated");
+  const drawn = slices.filter((slice) => !slice.unallocated);
   if (!drawn.length) {
     body.append(el("p", "chart-empty", emptyText));
     return;
@@ -1450,10 +1473,10 @@ function paintChart(kind, slices, emptyText) {
 function paintDashboard() {
   if (!state.list || state.view !== "dashboard") return;
   const data = portfolioSlices();
-  paintChart("class-current", data.classes, "Add an amount to a holding with a price.");
-  paintChart("class-goal", data.classGoals, "Set a class target in Allocation.");
-  paintChart("asset-current", data.assets, "Add an amount to a holding with a price.");
-  paintChart("asset-goal", data.assetGoals, "Set a class target and a grade above 0.");
+  paintChart("class-current", data.classes, t("chartHoldingEmpty"));
+  paintChart("class-goal", data.classGoals, t("chartClassGoalEmpty"));
+  paintChart("asset-current", data.assets, t("chartHoldingEmpty"));
+  paintChart("asset-goal", data.assetGoals, t("chartAssetGoalEmpty"));
 }
 
 function chartCard(kind, title) {
@@ -1476,8 +1499,8 @@ function renderDashboard() {
   const board = el("section", "board dashboard");
   board.append(
     totalCard(),
-    dashSection("Portfolio Classes", "class-goal", "Allocation goal", "class-current", "Current allocation"),
-    dashSection("Portfolio Assets", "asset-goal", "Allocation goal", "asset-current", "Current allocation")
+    dashSection(t("dashClasses"), "class-goal", t("chartGoal"), "class-current", t("chartCurrent")),
+    dashSection(t("dashAssets"), "asset-goal", t("chartGoal"), "asset-current", t("chartCurrent"))
   );
   main.replaceChildren(board);
   document.querySelector("#nav-add").hidden = false;
@@ -1820,13 +1843,26 @@ function ensurePolling() {
   }, POLL_MS);
 }
 
+function showSearchStatus(mode) {
+  searchMode = mode;
+  const keys = {
+    hint: "searchHint",
+    min: "searchMin",
+    searching: "searching",
+    none: "searchNone",
+    unavailable: "searchUnavailable",
+  };
+  searchStatus.textContent = keys[mode] ? t(keys[mode]) : "";
+}
+
 function paintResults(results) {
+  latestSearch = results;
   searchResults.replaceChildren();
   if (results.length === 0) {
-    searchStatus.textContent = "No matching assets.";
+    showSearchStatus("none");
     return;
   }
-  searchStatus.textContent = "";
+  showSearchStatus("results");
   for (const result of results) {
     const item = el("li");
     const button = el("button", "result");
@@ -1837,14 +1873,14 @@ function paintResults(results) {
     const who = el("span", "who");
     who.append(
       el("span", "name", result.name),
-      el("span", "symbol", `${result.symbol} · ${result.exchange || TYPE_LABEL[result.type]}`)
+      el("span", "symbol", `${result.symbol} · ${result.exchange || typeLabel(result.type)}`)
     );
-    const action = el("span", "action", added ? "Added" : "Add");
+    const action = el("span", "action", added ? t("added") : t("add"));
     button.append(who, action);
     button.addEventListener("click", () => {
       addAsset(result);
       button.disabled = true;
-      action.textContent = "Added";
+      action.textContent = t("added");
     });
     item.append(button);
     searchResults.append(item);
@@ -1862,14 +1898,16 @@ async function runSearch(query) {
   } catch (error) {
     if (error.name === "AbortError" || controller.signal.aborted) return;
     searchResults.replaceChildren();
-    searchStatus.textContent = "Search is unavailable.";
+    latestSearch = null;
+    showSearchStatus("unavailable");
   }
 }
 
 function openSearch() {
   if (!state.list) return;
   searchInput.value = "";
-  searchStatus.textContent = "US and Brazilian stocks, REITs, ETFs, FIIs, and crypto.";
+  latestSearch = null;
+  showSearchStatus("hint");
   searchResults.replaceChildren();
   dialog.showModal();
   searchInput.focus();
@@ -1897,12 +1935,11 @@ searchInput.addEventListener("input", () => {
   if (query.length < 2) {
     state.searchAbort?.abort();
     searchResults.replaceChildren();
-    searchStatus.textContent = query
-      ? "Type at least 2 letters."
-      : "US and Brazilian stocks, REITs, ETFs, FIIs, and crypto.";
+    latestSearch = null;
+    showSearchStatus(query ? "min" : "hint");
     return;
   }
-  searchStatus.textContent = "Searching…";
+  showSearchStatus("searching");
   searchResults.replaceChildren();
   searchTimer = window.setTimeout(() => runSearch(query), 350);
 });
@@ -2060,10 +2097,10 @@ function applyValueVisibility() {
   document.body.classList.toggle("values-hidden", state.valuesHidden);
   const hidden = state.valuesHidden;
   valuesToggle.setAttribute("aria-pressed", hidden ? "true" : "false");
-  valuesToggle.setAttribute("aria-label", hidden ? "Show values" : "Hide values");
-  valuesToggle.title = hidden ? "Show values" : "Hide values";
+  valuesToggle.setAttribute("aria-label", hidden ? t("showValues") : t("hideValues"));
+  valuesToggle.title = hidden ? t("showValues") : t("hideValues");
   const total = document.querySelector("#price-note");
-  if (total) total.setAttribute("aria-label", hidden ? "Total hidden" : total.dataset.displayText || "Total");
+  if (total) total.setAttribute("aria-label", hidden ? t("totalHidden") : total.dataset.displayText || t("totalWord"));
   try {
     localStorage.setItem(VALUES_KEY, hidden ? "1" : "0");
   } catch {
@@ -2076,9 +2113,21 @@ valuesToggle.addEventListener("click", () => {
   applyValueVisibility();
 });
 
-function setBackupStatus(message) {
+function setBackupStatus(key) {
   const status = document.querySelector("#backupStatus");
-  if (status) status.textContent = message || "";
+  if (!status) return;
+  if (!key) {
+    delete status.dataset.key;
+    status.textContent = "";
+    return;
+  }
+  status.dataset.key = key;
+  status.textContent = t(key);
+}
+
+function refreshBackupStatus() {
+  const status = document.querySelector("#backupStatus");
+  if (status && status.dataset.key) status.textContent = t(status.dataset.key);
 }
 
 function backupPayload(date = new Date()) {
@@ -2119,7 +2168,7 @@ function exportBackup() {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-  setBackupStatus("Backup saved.");
+  setBackupStatus("backupSaved");
   return payload;
 }
 
@@ -2166,7 +2215,7 @@ function importBackupText(text) {
     return "invalid";
   }
   if (!portfolioFromBackup(data)) return "invalid";
-  if (state.list && !window.confirm("Replace the current portfolio with this backup?")) return "cancelled";
+  if (state.list && !window.confirm(t("backupConfirm"))) return "cancelled";
   return applyBackup(data) ? "imported" : "invalid";
 }
 
@@ -2189,11 +2238,11 @@ document.querySelector("#backupFile").addEventListener("change", () => {
   const reader = new FileReader();
   reader.addEventListener("load", () => {
     const result = importBackupText(String(reader.result || ""));
-    if (result === "imported") setBackupStatus("Backup imported.");
-    else if (result === "cancelled") setBackupStatus("Import cancelled.");
-    else setBackupStatus("That file is not a portfolio backup.");
+    if (result === "imported") setBackupStatus("backupImported");
+    else if (result === "cancelled") setBackupStatus("backupCancelled");
+    else setBackupStatus("backupInvalid");
   });
-  reader.addEventListener("error", () => setBackupStatus("That file is not a portfolio backup."));
+  reader.addEventListener("error", () => setBackupStatus("backupInvalid"));
   reader.readAsText(file);
 });
 
@@ -2217,10 +2266,8 @@ document.querySelectorAll(".allocation-menu__slider").forEach((slider) => {
 document.querySelectorAll(".allocation-menu__option").forEach((option) => {
   const field = option.querySelector(".allocation-menu__value");
   const slider = option.querySelector(".allocation-menu__slider");
-  const label = option.querySelector(".notifications-menu__label")?.textContent || "Allocation";
   field.dataset.allocation = slider.dataset.allocation;
-  field.setAttribute("aria-label", `${label} percentage`);
-  field.title = "Type a percentage";
+  field.title = t("typePercentage");
   field.addEventListener("focus", () => {
     field.value = currentAllocation()[field.dataset.allocation].toFixed(2);
     field.select();
@@ -2251,8 +2298,28 @@ document.querySelectorAll(".allocation-menu__option").forEach((option) => {
   });
 });
 
+function refreshAllocationLabels() {
+  document.querySelectorAll(".allocation-menu__option").forEach((option) => {
+    const field = option.querySelector(".allocation-menu__value");
+    const label = option.querySelector(".notifications-menu__label")?.textContent || t("allocation");
+    if (!field) return;
+    field.setAttribute("aria-label", t("percentageOf", { label }));
+    field.title = t("typePercentage");
+  });
+}
+
+function refreshOpenSearch() {
+  if (!dialog.open) return;
+  if (searchMode === "results" && latestSearch) paintResults(latestSearch);
+  else showSearchStatus(searchMode);
+}
+
 bindMenuChoice(currencyMenu, ".currency-menu__option", (option) => {
   setCurrency(option.getAttribute("data-currency"));
+});
+
+bindMenuChoice(document.querySelector("#langMenu"), ".lang-menu__option", (option) => {
+  setLanguage(option.getAttribute("data-lang"));
 });
 
 settingsCloseBtn.addEventListener("click", (event) => {
@@ -2330,6 +2397,8 @@ function scrollContentByKey(event) {
 
 document.addEventListener("keydown", scrollContentByKey);
 
+applyStaticTranslations();
+refreshAllocationLabels();
 state.list = loadList();
 state.valuesHidden = loadValuesHidden();
 applyValueVisibility();
@@ -2338,3 +2407,10 @@ syncCurrency();
 syncAllocation();
 render();
 if (state.list) ensurePolling();
+onLanguageChange(() => {
+  refreshAllocationLabels();
+  refreshBackupStatus();
+  applyValueVisibility();
+  refreshOpenSearch();
+  render();
+});

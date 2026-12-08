@@ -96,6 +96,7 @@ button, input { font: inherit; }
 .settings-view__close:focus-visible,
 .settings-menu__nav-item:focus-visible,
 .currency-menu__option:focus-visible,
+.lang-menu__option:focus-visible,
 .allocation-menu__value:focus-visible,
 .allocation-menu__slider:focus-visible,
 .values-toggle:focus-visible,
@@ -405,6 +406,24 @@ body.settings-open #app { overflow: hidden; }
   letter-spacing: 0.02em;
 }
 
+.settings-menu__flag {
+  width: 16px;
+  height: 11px;
+  flex-shrink: 0;
+  border-radius: 1px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+.settings-menu__flag--en {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 13'%3E%3Crect fill='%23B22234' width='19' height='13'/%3E%3Cpath d='M0 1h19M0 3h19M0 5h19M0 7h19M0 9h19M0 11h19' stroke='%23fff' stroke-width='1'/%3E%3Crect fill='%233C3B6E' width='8' height='7'/%3E%3C/svg%3E");
+}
+
+.settings-menu__flag--pt-BR {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Crect fill='%23009b3a' width='20' height='14'/%3E%3Cpolygon fill='%23fedf00' points='10,1.5 18.5,7 10,12.5 1.5,7'/%3E%3Ccircle fill='%23002776' cx='10' cy='7' r='3.2'/%3E%3C/svg%3E");
+}
+
 .settings-menu__panels {
   flex: 1;
   min-width: 0;
@@ -537,6 +556,40 @@ body.settings-open #app { overflow: hidden; }
   font-weight: 700;
   line-height: 1;
   color: #9aa7b8;
+}
+
+.lang-menu__option .notifications-menu__label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lang-menu__flag {
+  width: 24px;
+  height: 16px;
+  border-radius: 2px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  box-shadow: 0 0 0 1px rgba(45, 58, 77, 0.95);
+}
+
+.lang-menu__option.is-selected {
+  background: transparent;
+  color: #d5dde8;
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+
+.lang-menu__option.is-selected .notifications-menu__label {
+  color: var(--blue);
+}
+
+.lang-menu__option--en .lang-menu__flag {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 13'%3E%3Crect fill='%23B22234' width='19' height='13'/%3E%3Cpath d='M0 1h19M0 3h19M0 5h19M0 7h19M0 9h19M0 11h19' stroke='%23fff' stroke-width='1'/%3E%3Crect fill='%233C3B6E' width='8' height='7'/%3E%3C/svg%3E");
+}
+
+.lang-menu__option--pt-BR .lang-menu__flag {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Crect fill='%23009b3a' width='20' height='14'/%3E%3Cpolygon fill='%23fedf00' points='10,1.5 18.5,7 10,12.5 1.5,7'/%3E%3Ccircle fill='%23002776' cx='10' cy='7' r='3.2'/%3E%3C/svg%3E");
 }
 
 .allocation-menu__option,
@@ -1535,6 +1588,7 @@ dialog::backdrop { background: rgba(4, 16, 40, 0.62); }
   }
 
   .settings-menu__value { font-size: 0.58rem; }
+  .settings-menu__flag { width: 14px; height: 10px; }
 
   .notifications-menu__option {
     padding: 10px 12px;
