@@ -1277,6 +1277,42 @@ function totalCard() {
   return head;
 }
 
+function assetsIcon() {
+  const svg = svgEl("svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  ["M12 3.5 20 8 12 12.5 4 8 12 3.5z", "M4 12 12 16.5 20 12", "M4 16 12 20.5 20 16"].forEach((d) => {
+    const path = svgEl("path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.7");
+    path.setAttribute("stroke-linejoin", "round");
+    path.setAttribute("stroke-linecap", "round");
+    svg.append(path);
+  });
+  return svg;
+}
+
+function assetsBanner() {
+  const banner = el("div", "assets-banner");
+  const title = el("div", "assets-banner__title");
+  const mark = el("span", "assets-banner__mark");
+  mark.append(assetsIcon());
+  title.append(mark, el("h2", "assets-banner__heading", t("yourAssets")));
+  banner.append(title, el("p", "asset-count", t("assetCount", { count: state.list.assets.length })));
+  return banner;
+}
+
+function assetsColumns() {
+  const row = el("div", "assets-columns");
+  ["colAsset", "colPrice", "colTotal", "colQuantity", "colGrade", "colDeficit"].forEach((key) => {
+    row.append(el("span", null, t(key)));
+  });
+  row.append(el("span"));
+  return row;
+}
+
 function renderList() {
   deficitSortPending = false;
   const main = document.querySelector("#app");
@@ -1294,10 +1330,12 @@ function renderList() {
     rankHoldings();
     const list = el("ul", "assets");
     state.list.assets.forEach((asset) => list.append(assetRow(asset)));
-    panel.append(list);
+    const table = el("div", "assets-table");
+    table.append(assetsColumns(), list);
+    panel.append(table);
   }
-  const assetCount = el("p", "note asset-count", t("assetCount", { count: state.list.assets.length }));
-  board.append(head, panel, assetCount);
+  panel.prepend(assetsBanner());
+  board.append(head, panel);
   main.replaceChildren(board);
   document.querySelector("#nav-add").hidden = false;
   applyQuotes();
