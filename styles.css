@@ -1082,7 +1082,7 @@ input.allocation-menu__value {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 20px 14px;
+  padding: 12px 20px 10px;
   border-bottom: 1px solid rgba(90, 150, 220, 0.28);
   background: #0a214c;
 }
@@ -1090,7 +1090,7 @@ input.allocation-menu__value {
 .assets-banner__title {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -1101,14 +1101,14 @@ input.allocation-menu__value {
 }
 
 .assets-banner__mark svg {
-  width: 28px;
-  height: 28px;
+  width: 21px;
+  height: 21px;
 }
 
 .assets-banner__heading {
   margin: 0;
   color: #c5dff6;
-  font-size: 1.25rem;
+  font-size: 0.95rem;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -1116,7 +1116,7 @@ input.allocation-menu__value {
 .asset-count {
   margin: 0;
   color: #b7c9e2;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
