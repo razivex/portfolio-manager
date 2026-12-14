@@ -1474,22 +1474,36 @@ body.values-hidden .amount::placeholder {
 }
 
 .priority.is-under {
-  border-color: rgba(13, 78, 184, 0.9);
-  background: rgba(13, 78, 184, 0.22);
+  border-color: rgba(220, 95, 108, 0.5);
+  background: rgba(220, 95, 108, 0.15);
 }
 
-.priority.is-under .priority__index { color: #9cc4ff; }
+.priority.is-under .priority__index { color: #f2a7af; }
 
-.priority.is-over .priority__index { color: #6d7d90; }
-
-.priority.is-met .priority__index { color: #e7e9ea; }
-
-.priority.is-top {
-  border-color: #9cc4ff;
-  background: rgba(13, 78, 184, 0.45);
+.priority.is-over,
+.priority.is-met {
+  border-color: rgba(76, 185, 130, 0.45);
+  background: rgba(76, 185, 130, 0.14);
 }
 
-.priority.is-top .priority__index { color: #d6e6ff; }
+.priority.is-over .priority__index,
+.priority.is-met .priority__index { color: #98ddb8; }
+
+.priority.is-under.is-top {
+  border-color: rgba(242, 167, 175, 0.78);
+  background: rgba(220, 95, 108, 0.26);
+}
+
+.priority.is-under.is-top .priority__index { color: #f9cbd0; }
+
+.priority.is-over.is-top,
+.priority.is-met.is-top {
+  border-color: rgba(152, 221, 184, 0.78);
+  background: rgba(76, 185, 130, 0.24);
+}
+
+.priority.is-over.is-top .priority__index,
+.priority.is-met.is-top .priority__index { color: #c2edd6; }
 
 .priority.is-empty .priority__index { color: #7f8fa3; }
 

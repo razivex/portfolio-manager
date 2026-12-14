@@ -628,12 +628,13 @@ function paintDeficit(asset, entry, best) {
     return;
   }
   const deficit = (entry.priority - 1) * 100;
-  indexEl.textContent = formatDeficit(entry.priority);
+  const text = formatDeficit(entry.priority);
+  indexEl.textContent = text;
   const top = entry.priority === best;
   if (top) box.classList.add("is-top");
-  else if (deficit < 0) box.classList.add("is-under");
-  else if (deficit > 0) box.classList.add("is-over");
-  else box.classList.add("is-met");
+  if (text.startsWith("-")) box.classList.add("is-under");
+  else if (text === "0.0%") box.classList.add("is-met");
+  else box.classList.add("is-over");
   const amount = `${Math.abs(deficit).toFixed(1)}%`;
   const detail = deficit < 0 ? t("deficitBelow", { amount }) : deficit > 0 ? t("deficitAbove", { amount }) : t("deficitMet");
   box.title = top ? t("deficitTopTitle", { detail }) : t("deficitTitle", { detail });
