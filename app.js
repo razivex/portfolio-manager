@@ -1156,6 +1156,7 @@ function assetRow(asset) {
   sub.setAttribute("data-native-for", assetKey(asset));
   quote.append(price, sub);
   const actions = el("div", "row-actions");
+  const amountField = el("div", "amount-field");
   const amount = document.createElement("input");
   amount.className = "amount";
   amount.type = "text";
@@ -1184,6 +1185,9 @@ function assetRow(asset) {
     amount.value = asset.amount == null ? "" : String(asset.amount);
   });
   bindHoldingKeys(amount);
+  const amountMask = el("span", "amount-mask", "•••");
+  amountMask.setAttribute("aria-hidden", "true");
+  amountField.append(amount, amountMask);
   const grade = document.createElement("input");
   grade.className = "grade";
   grade.type = "text";
@@ -1222,7 +1226,7 @@ function assetRow(asset) {
   const priority = el("div", "priority is-empty");
   priority.setAttribute("data-priority-for", assetKey(asset));
   priority.append(el("p", "priority__index", "—"));
-  actions.append(amount, grade, priority, remove);
+  actions.append(amountField, grade, priority, remove);
   const holding = el("div", "holding");
   const position = el("p", "position", view.position);
   position.title = t("position");

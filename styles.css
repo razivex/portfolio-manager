@@ -1282,7 +1282,7 @@ input.allocation-menu__value {
 .hint { color: var(--muted); }
 .symbol, .native { font-size: 0.82rem; }
 .quote { justify-self: start; text-align: left; }
-.amount,
+.amount-field,
 .grade,
 .priority { justify-self: center; }
 .remove { justify-self: end; }
@@ -1319,12 +1319,12 @@ body.values-hidden .total::after,
 body.values-hidden .price::after,
 body.values-hidden .position::after,
 body.values-hidden .native:not(:empty)::after {
-  content: "••••";
+  content: "•••";
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   color: #e7e9ea;
   -webkit-text-fill-color: #e7e9ea;
   pointer-events: none;
@@ -1332,13 +1332,30 @@ body.values-hidden .native:not(:empty)::after {
 
 body.values-hidden .native:not(:empty)::after { color: #9aa7b8; -webkit-text-fill-color: #9aa7b8; }
 
-body.values-hidden .amount {
-  -webkit-text-security: disc;
-  overflow: hidden;
+body.values-hidden .amount-field:not(:focus-within) .amount {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent;
 }
 
-body.values-hidden .amount::placeholder {
+body.values-hidden .amount-field:not(:focus-within) .amount::placeholder {
   color: transparent;
+}
+
+body.values-hidden .amount:focus {
+  -webkit-text-security: disc;
+}
+
+body.values-hidden .amount-field:not(:focus-within) .amount-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e7e9ea;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 @keyframes tick {
@@ -1398,13 +1415,22 @@ body.values-hidden .amount::placeholder {
   font-variant-numeric: tabular-nums;
 }
 
-.amount {
+.amount-field {
+  position: relative;
+  display: inline-flex;
+  flex: none;
   width: 5.75rem;
   min-width: 5.75rem;
   max-width: 5.75rem;
-  padding: 0 6px;
-  flex: none;
 }
+
+.amount {
+  width: 100%;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+.amount-mask { display: none; }
 
 .grade {
   width: 3.25rem;
@@ -1636,7 +1662,7 @@ dialog::backdrop { background: rgba(4, 16, 40, 0.62); }
   .identity { grid-area: identity; }
   .quote { grid-area: quote; justify-self: start; text-align: left; }
   .position { grid-area: position; }
-  .amount { grid-area: amount; width: 5.25rem; min-width: 5.25rem; max-width: 5.25rem; justify-self: end; }
+  .amount-field { grid-area: amount; width: 5.25rem; min-width: 5.25rem; max-width: 5.25rem; justify-self: end; }
   .grade { grid-area: grade; width: 2.9rem; min-width: 2.9rem; max-width: 2.9rem; justify-self: end; }
   .priority { grid-area: priority; justify-self: end; }
   .remove { grid-area: trash; }
@@ -1652,6 +1678,7 @@ dialog::backdrop { background: rgba(4, 16, 40, 0.62); }
       "amount grade priority trash";
   }
   .position { justify-self: end; }
+  body.values-hidden .position::after { justify-content: flex-end; }
 }
 
 @media (max-width: 640px) {
