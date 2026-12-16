@@ -789,25 +789,9 @@ input.allocation-menu__value {
   margin: 16px auto 56px;
 }
 
-.dash-section + .dash-section { margin-top: 16px; }
-
-.dash-section__title {
-  margin: 0 0 10px;
-  color: #e7e9ea;
-  font-size: 0.92rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.chart-card {
+.rebalance-card {
   min-width: 0;
-  padding: 16px 18px 18px;
+  padding: 20px 22px 22px;
   background: #1a2332;
   border: 1px solid #2d3a4d;
   border-radius: 16px;
@@ -815,67 +799,177 @@ input.allocation-menu__value {
   color: #e7e9ea;
 }
 
-.chart-card h2 {
-  margin: 0 0 14px;
+.rebalance-card + .rebalance-card { margin-top: 16px; }
+
+.rebalance-card__title {
+  margin: 0 0 18px;
   color: #e7e9ea;
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 700;
   line-height: 1.2;
-  text-align: center;
 }
 
-.chart-layout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-}
-
-.pie {
-  width: 168px;
-  height: 168px;
-  flex: none;
-}
-
-.chart-legend {
+.rebalance-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.chart-legend li {
+.rebalance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 114px;
+  column-gap: 18px;
+  align-items: center;
+}
+
+.rebalance-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.rebalance-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rebalance-row__name {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  color: #e7e9ea;
-  font-size: 0.78rem;
-  line-height: 1.2;
 }
 
-.chart-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+.rebalance-row__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   flex: none;
 }
 
-.chart-name {
+.rebalance-row__label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: #e7e9ea;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.chart-share {
-  margin-left: auto;
+.rebalance-row__figures {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
   flex: none;
-  color: #9aa7b8;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  font-size: 0.84rem;
+  line-height: 1.2;
+}
+
+.rebalance-row__current {
+  color: #9aa7b8;
+  font-weight: 500;
+}
+
+.rebalance-row__arrow {
+  color: #6d7d90;
+  font-size: 0.8rem;
+}
+
+.rebalance-row__target {
+  color: #e7e9ea;
+  font-weight: 700;
+}
+
+.rebalance-track {
+  position: relative;
+  width: 100%;
+  height: 18px;
+  border-radius: 6px;
+  background: #0f1419;
+  border: 1px solid rgba(45, 58, 77, 0.7);
+}
+
+.rebalance-fill {
+  height: 100%;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  transition: width 0.25s ease;
+}
+
+.rebalance-fill__label {
+  padding-right: 7px;
+  color: #f4f7fb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rebalance-fill__label.is-dark {
+  color: #0b1628;
+}
+
+.rebalance-target-line {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  border-radius: 1px;
+  background: #e7e9ea;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rebalance-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rebalance-badge__icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.rebalance-badge.is-balanced,
+.rebalance-badge.is-over {
+  border-color: rgba(76, 185, 130, 0.45);
+  background: rgba(76, 185, 130, 0.14);
+  color: #98ddb8;
+}
+
+.rebalance-badge.is-under {
+  border-color: rgba(220, 95, 108, 0.5);
+  background: rgba(220, 95, 108, 0.15);
+  color: #f2a7af;
 }
 
 .chart-empty {
@@ -1644,9 +1738,9 @@ dialog::backdrop { background: rgba(4, 16, 40, 0.62); }
   .worth__value,
   .worth__value .total-odometer,
   .worth__pad-value { --digit-h: 1.215rem; font-size: 1.215rem; }
-  .dashboard-grid { grid-template-columns: 1fr; }
-  .chart-layout { flex-direction: column; }
-  .chart-legend { width: 100%; }
+  .rebalance-card { padding: 16px 16px 18px; }
+  .rebalance-row { grid-template-columns: minmax(0, 1fr) 98px; column-gap: 10px; }
+  .rebalance-badge { height: 28px; padding: 0 8px; font-size: 0.72rem; }
   .assets-table { display: block; }
   .assets { display: block; }
   .assets-columns { display: none; }

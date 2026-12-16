@@ -1350,11 +1350,33 @@ function svgEl(tag) {
   return document.createElementNS("http://www.w3.org/2000/svg", tag);
 }
 
-function shareLabel(share) {
-  const pct = share * 100;
-  const rounded = pct.toFixed(1);
-  if (rounded === "0.0" && pct > 0) return "<0.1%";
-  return `${rounded}%`;
+function classAllocationRows() {
+  const allocation = currentAllocation();
+  const values = new Map();
+  let total = 0;
+  state.list.assets.forEach((asset) => {
+    const classId = CLASS_BY_TYPE[asset.type];
+    if (!classId) return;
+    const value = marketValue(asset);
+    if (!(value > 0)) return;
+    values.set(classId, (values.get(classId) || 0) + value);
+    total += value;
+  });
+  return ALLOCATION_IDS.map((id, order) => {
+    const value = values.get(id) || 0;
+    const currentPct = total > 0 ? (value / total) * 100 : 0;
+    const targetPct = Number(allocation[id]) || 0;
+    return {
+      id,
+      order,
+      label: classLabel(id),
+      color: CLASS_COLOR[id],
+      currentPct,
+      targetPct,
+    };
+  })
+    .filter((row) => row.currentPct > 0 || row.targetPct > 0)
+    .sort((a, b) => b.targetPct - a.targetPct || b.currentPct - a.currentPct || a.order - b.order);
 }
 
 function assetChartLabel(asset) {
@@ -1364,177 +1386,170 @@ function assetChartLabel(asset) {
   return `${name} (${symbol})`;
 }
 
-function portfolioSlices() {
-  const rows = state.list.assets.map((asset, index) => ({
-    asset,
-    index,
-    value: marketValue(asset),
-  })).filter((row) => row.value > 0);
-  const total = rows.reduce((sum, row) => sum + row.value, 0);
-  const classValue = new Map();
-  rows.forEach((row) => {
-    const id = CLASS_BY_TYPE[row.asset.type];
-    if (!id) return;
-    classValue.set(id, (classValue.get(id) || 0) + row.value);
-  });
-  const classes = ALLOCATION_IDS
-    .map((id, order) => ({ id, order, value: classValue.get(id) || 0 }))
-    .filter((item) => item.value > 0)
-    .sort((a, b) => b.value - a.value || a.order - b.order)
-    .map((item) => ({
-      label: classLabel(item.id),
-      color: CLASS_COLOR[item.id],
-      share: total > 0 ? item.value / total : 0,
-    }));
-  const assets = rows
-    .slice()
-    .sort((a, b) => b.value - a.value || a.index - b.index)
-    .map((row) => ({
-      label: assetChartLabel(row.asset),
-      color: ASSET_COLORS[row.index % ASSET_COLORS.length],
-      share: total > 0 ? row.value / total : 0,
-    }));
-  return { total, classes, assets, classGoals: classGoalSlices(), assetGoals: assetGoalSlices() };
-}
-
-function goalSlices(slices) {
-  const used = slices.reduce((sum, slice) => sum + slice.share, 0);
-  const gap = 1 - used;
-  if (gap > 0.0005) {
-    return slices.concat([{ label: t("unallocated"), color: "#3d4b60", share: gap, unallocated: true }]);
-  }
-  return slices;
-}
-
-function classGoalSlices() {
+function assetAllocationRows() {
   const allocation = currentAllocation();
-  const slices = ALLOCATION_IDS
-    .map((id, order) => ({ id, order, share: (Number(allocation[id]) || 0) / 100 }))
-    .filter((item) => item.share > 0)
-    .sort((a, b) => b.share - a.share || a.order - b.order)
-    .map((item) => ({
-      label: classLabel(item.id),
-      color: CLASS_COLOR[item.id],
-      share: item.share,
-    }));
-  return goalSlices(slices);
+  const gradeSumByClass = new Map();
+  let total = 0;
+  const entries = state.list.assets.map((asset, order) => {
+    const classId = CLASS_BY_TYPE[asset.type] || null;
+    const value = marketValue(asset);
+    const score = assetScore(asset);
+    if (value > 0) total += value;
+    if (classId && score > 0) {
+      gradeSumByClass.set(classId, (gradeSumByClass.get(classId) || 0) + score);
+    }
+    return { asset, order, classId, value, score };
+  });
+  return entries
+    .map(({ asset, order, classId, value, score }) => {
+      const currentPct = total > 0 ? (value / total) * 100 : 0;
+      const classTarget = classId ? Number(allocation[classId]) || 0 : 0;
+      const gradeSum = classId ? gradeSumByClass.get(classId) || 0 : 0;
+      const targetPct = classTarget > 0 && score > 0 && gradeSum > 0
+        ? classTarget * (score / gradeSum)
+        : 0;
+      return {
+        order,
+        label: assetChartLabel(asset),
+        color: ASSET_COLORS[order % ASSET_COLORS.length],
+        currentPct,
+        targetPct,
+      };
+    })
+    .filter((row) => row.currentPct > 0 || row.targetPct > 0)
+    .sort((a, b) => b.targetPct - a.targetPct || b.currentPct - a.currentPct || a.order - b.order);
 }
 
-function assetGoalSlices() {
-  const allocation = currentAllocation();
-  const grouped = new Map();
-  state.list.assets.forEach((asset, index) => {
-    const classId = CLASS_BY_TYPE[asset.type];
-    if (!classId) return;
-    const grade = Number(asset.grade);
-    const score = Number.isFinite(grade) && grade > 0 ? grade : 0;
-    if (!grouped.has(classId)) grouped.set(classId, []);
-    grouped.get(classId).push({ asset, index, score });
-  });
-  const slices = [];
-  grouped.forEach((members, classId) => {
-    const classShare = (Number(allocation[classId]) || 0) / 100;
-    const gradeSum = members.reduce((sum, member) => sum + member.score, 0);
-    if (!(classShare > 0) || !(gradeSum > 0)) return;
-    members.forEach((member) => {
-      if (!(member.score > 0)) return;
-      slices.push({
-        label: assetChartLabel(member.asset),
-        color: ASSET_COLORS[member.index % ASSET_COLORS.length],
-        share: classShare * (member.score / gradeSum),
-        order: member.index,
-      });
-    });
-  });
-  slices.sort((a, b) => b.share - a.share || a.order - b.order);
-  return goalSlices(slices.map(({ label, color, share }) => ({ label, color, share })));
+function isLightHex(hex) {
+  const clean = String(hex || "").replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.48;
 }
 
-function pieSvg(slices) {
+function rebalanceBadgeIcon(kind) {
   const svg = svgEl("svg");
-  svg.setAttribute("class", "pie");
-  svg.setAttribute("viewBox", "0 0 120 120");
+  svg.setAttribute("class", "rebalance-badge__icon");
   svg.setAttribute("aria-hidden", "true");
-  if (slices.length === 1) {
-    const circle = svgEl("circle");
-    circle.setAttribute("cx", "60");
-    circle.setAttribute("cy", "60");
-    circle.setAttribute("r", "52");
-    circle.setAttribute("fill", slices[0].color);
-    svg.append(circle);
+  if (kind === "balanced") {
+    svg.setAttribute("viewBox", "0 0 16 16");
+    const path = svgEl("path");
+    path.setAttribute("d", "M3.5 8.5 6.5 11.5 12.5 4.5");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.9");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
     return svg;
   }
-  const cx = 60;
-  const cy = 60;
-  const radius = 52;
-  let angle = -Math.PI / 2;
-  const turn = Math.PI * 2;
-  slices.forEach((slice, index) => {
-    const start = angle;
-    const end = index === slices.length - 1 ? -Math.PI / 2 + turn : angle + slice.share * turn;
-    angle = end;
-    const sweep = end - start;
-    if (sweep <= 0) return;
-    const [x1, y1] = [cx + radius * Math.cos(start), cy + radius * Math.sin(start)];
-    const [x2, y2] = [cx + radius * Math.cos(end), cy + radius * Math.sin(end)];
-    const path = svgEl("path");
-    path.setAttribute("d", `M ${cx} ${cy} L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${radius} ${radius} 0 ${sweep > Math.PI ? 1 : 0} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`);
-    path.setAttribute("fill", slice.color);
-    path.setAttribute("stroke", slice.color);
-    path.setAttribute("stroke-width", "0.6");
-    const title = svgEl("title");
-    title.textContent = `${slice.label} ${shareLabel(slice.share)}`;
-    path.append(title);
-    svg.append(path);
-  });
+  svg.setAttribute("viewBox", "0 0 12 12");
+  const polygon = svgEl("polygon");
+  polygon.setAttribute("points", kind === "over" ? "6,2.5 10.5,9.5 1.5,9.5" : "6,9.5 10.5,2.5 1.5,2.5");
+  polygon.setAttribute("fill", "currentColor");
+  svg.append(polygon);
   return svg;
 }
 
-function paintChart(kind, slices, emptyText) {
-  const body = document.querySelector(`.chart-card[data-chart="${kind}"] .chart-body`);
+function buildRebalanceRow(row) {
+  const item = el("li", "rebalance-row");
+  const main = el("div", "rebalance-row__main");
+
+  const top = el("div", "rebalance-row__top");
+  const name = el("div", "rebalance-row__name");
+  const dot = el("span", "rebalance-row__dot");
+  dot.style.background = row.color;
+  name.append(dot, el("span", "rebalance-row__label", row.label));
+
+  const currentText = `${row.currentPct.toFixed(1)}%`;
+  const targetText = `${row.targetPct.toFixed(1)}%`;
+  const figures = el("div", "rebalance-row__figures");
+  figures.append(
+    el("span", "rebalance-row__current", currentText),
+    el("span", "rebalance-row__arrow", "→"),
+    el("span", "rebalance-row__target", targetText)
+  );
+  top.append(name, figures);
+
+  const track = el("div", "rebalance-track");
+  const clampedCurrent = Math.max(0, Math.min(100, row.currentPct));
+  const clampedTarget = Math.max(0, Math.min(100, row.targetPct));
+  if (clampedCurrent > 0) {
+    const fill = el("div", "rebalance-fill");
+    fill.style.width = `${clampedCurrent.toFixed(2)}%`;
+    fill.style.background = row.color;
+    if (clampedCurrent < 0.8) fill.style.minWidth = "6px";
+    if (clampedCurrent >= 8) {
+      const value = el("span", "rebalance-fill__label", currentText);
+      if (isLightHex(row.color)) value.classList.add("is-dark");
+      fill.append(value);
+    }
+    track.append(fill);
+  }
+  const marker = el("span", "rebalance-target-line");
+  marker.style.left = `clamp(1px, ${clampedTarget.toFixed(2)}%, calc(100% - 1px))`;
+  marker.setAttribute("aria-hidden", "true");
+  track.append(marker);
+
+  main.append(top, track);
+
+  const hasTarget = row.targetPct > 0;
+  const deficitPct = hasTarget
+    ? ((row.currentPct / row.targetPct) - 1) * 100
+    : (row.currentPct > 0 ? row.currentPct : 0);
+  const absDeficit = Math.abs(deficitPct);
+  const isBalanced = hasTarget ? absDeficit <= 5 + 1e-9 : row.currentPct <= 0;
+  const diffText = `${absDeficit.toFixed(1)}%`;
+  let badgeKind = "balanced";
+  let badgeText = t("dashBalanced");
+  let detailKey = "dashClassBalanced";
+  if (!isBalanced) {
+    badgeKind = deficitPct > 0 ? "over" : "under";
+    badgeText = diffText;
+    detailKey = deficitPct > 0 ? "dashClassAbove" : "dashClassBelow";
+  }
+  const detail = t(detailKey, {
+    label: row.label,
+    current: currentText,
+    target: targetText,
+    diff: diffText,
+  });
+
+  const badge = el("div", `rebalance-badge is-${badgeKind}`);
+  badge.title = detail;
+  badge.setAttribute("aria-label", detail);
+  badge.append(rebalanceBadgeIcon(badgeKind), el("span", null, badgeText));
+
+  item.append(main, badge);
+  return item;
+}
+
+function paintRebalanceCard(kind, rows, emptyText) {
+  const body = document.querySelector(`.rebalance-card[data-chart="${kind}"] .rebalance-card__body`);
   if (!body) return;
   body.replaceChildren();
-  const drawn = slices.filter((slice) => !slice.unallocated);
-  if (!drawn.length) {
+  if (!rows.length) {
     body.append(el("p", "chart-empty", emptyText));
     return;
   }
-  const layout = el("div", "chart-layout");
-  layout.append(pieSvg(slices));
-  const legend = el("ul", "chart-legend");
-  slices.forEach((slice) => {
-    const item = el("li");
-    const swatch = el("span", "chart-swatch");
-    swatch.style.background = slice.color;
-    item.append(swatch, el("span", "chart-name", slice.label), el("span", "chart-share", shareLabel(slice.share)));
-    legend.append(item);
-  });
-  layout.append(legend);
-  body.append(layout);
+  const list = el("ul", "rebalance-list");
+  rows.forEach((row) => list.append(buildRebalanceRow(row)));
+  body.append(list);
 }
 
 function paintDashboard() {
   if (!state.list || state.view !== "dashboard") return;
-  const data = portfolioSlices();
-  paintChart("class-current", data.classes, t("chartHoldingEmpty"));
-  paintChart("class-goal", data.classGoals, t("chartClassGoalEmpty"));
-  paintChart("asset-current", data.assets, t("chartHoldingEmpty"));
-  paintChart("asset-goal", data.assetGoals, t("chartAssetGoalEmpty"));
+  paintRebalanceCard("classes", classAllocationRows(), t("chartClassEmpty"));
+  paintRebalanceCard("assets", assetAllocationRows(), t("chartAssetEmpty"));
 }
 
-function chartCard(kind, title) {
-  const card = el("article", "chart-card");
+function rebalanceCard(kind, title) {
+  const card = el("article", "rebalance-card");
   card.dataset.chart = kind;
-  card.append(el("h2", null, title), el("div", "chart-body"));
+  card.append(el("h2", "rebalance-card__title", title), el("div", "rebalance-card__body"));
   return card;
-}
-
-function dashSection(title, leftKind, leftTitle, rightKind, rightTitle) {
-  const section = el("section", "dash-section");
-  const grid = el("div", "dashboard-grid");
-  grid.append(chartCard(leftKind, leftTitle), chartCard(rightKind, rightTitle));
-  section.append(el("h2", "dash-section__title", title), grid);
-  return section;
 }
 
 function renderDashboard() {
@@ -1542,8 +1557,8 @@ function renderDashboard() {
   const board = el("section", "board dashboard");
   board.append(
     totalCard(),
-    dashSection(t("dashClasses"), "class-goal", t("chartGoal"), "class-current", t("chartCurrent")),
-    dashSection(t("dashAssets"), "asset-goal", t("chartGoal"), "asset-current", t("chartCurrent"))
+    rebalanceCard("classes", t("dashClasses")),
+    rebalanceCard("assets", t("dashAssets"))
   );
   main.replaceChildren(board);
   document.querySelector("#nav-add").hidden = false;
