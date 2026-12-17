@@ -657,10 +657,10 @@ function settleDeficitRow(row) {
   row.classList.remove("is-moving");
 }
 
-function moveDeficitRows(list, ranked) {
+function moveRows(list, orderedKeys, selector, keyOf) {
   const rows = new Map();
-  list.querySelectorAll(":scope > .asset").forEach((row) => {
-    const key = row.querySelector("[data-priority-for]")?.getAttribute("data-priority-for");
+  list.querySelectorAll(selector).forEach((row) => {
+    const key = keyOf(row);
     if (key) rows.set(key, row);
   });
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -672,19 +672,19 @@ function moveDeficitRows(list, ranked) {
     row.style.transform = "";
     row.classList.remove("is-moving");
   });
-  if (reduced) {
-    ranked.forEach((item) => {
-      const row = rows.get(assetKey(item.asset));
+  const place = () => {
+    orderedKeys.forEach((key) => {
+      const row = rows.get(key);
       if (row) list.append(row);
     });
+  };
+  if (reduced) {
+    place();
     return;
   }
   const before = new Map();
   rows.forEach((row) => before.set(row, row.getBoundingClientRect().top));
-  ranked.forEach((item) => {
-    const row = rows.get(assetKey(item.asset));
-    if (row) list.append(row);
-  });
+  place();
   const moving = [];
   rows.forEach((row) => {
     const dy = before.get(row) - row.getBoundingClientRect().top;
@@ -713,11 +713,20 @@ function moveDeficitRows(list, ranked) {
   });
 }
 
+function moveDeficitRows(list, ranked) {
+  moveRows(
+    list,
+    ranked.map((item) => assetKey(item.asset)),
+    ":scope > .asset",
+    (row) => row.querySelector("[data-priority-for]")?.getAttribute("data-priority-for")
+  );
+}
+
 function syncPriority(options) {
   if (!state.list) return;
   paintAllocationDeviation();
   if (state.view === "dashboard") {
-    paintDashboard();
+    paintDashboard(options);
     return;
   }
   const force = !!(options && options.force);
@@ -1066,7 +1075,7 @@ function applyQuotes(options) {
   if (note) paintTotal(note, totalView());
   paintAllocationDeviation();
   if (state.view === "dashboard") {
-    paintDashboard();
+    paintDashboard(options);
     return;
   }
   for (const asset of state.list.assets) {
@@ -1367,6 +1376,7 @@ function classAllocationRows() {
     const currentPct = total > 0 ? (value / total) * 100 : 0;
     const targetPct = Number(allocation[id]) || 0;
     return {
+      key: id,
       id,
       order,
       label: classLabel(id),
@@ -1376,7 +1386,7 @@ function classAllocationRows() {
     };
   })
     .filter((row) => row.currentPct > 0 || row.targetPct > 0)
-    .sort((a, b) => b.targetPct - a.targetPct || b.currentPct - a.currentPct || a.order - b.order);
+    .sort((a, b) => b.currentPct - a.currentPct || a.order - b.order);
 }
 
 function assetChartLabel(asset) {
@@ -1409,6 +1419,7 @@ function assetAllocationRows() {
         ? classTarget * (score / gradeSum)
         : 0;
       return {
+        key: assetKey(asset),
         order,
         label: assetChartLabel(asset),
         color: ASSET_COLORS[order % ASSET_COLORS.length],
@@ -1417,16 +1428,7 @@ function assetAllocationRows() {
       };
     })
     .filter((row) => row.currentPct > 0 || row.targetPct > 0)
-    .sort((a, b) => b.targetPct - a.targetPct || b.currentPct - a.currentPct || a.order - b.order);
-}
-
-function isLightHex(hex) {
-  const clean = String(hex || "").replace("#", "");
-  if (clean.length !== 6) return false;
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.48;
+    .sort((a, b) => b.currentPct - a.currentPct || a.order - b.order);
 }
 
 function rebalanceBadgeIcon(kind) {
@@ -1455,6 +1457,13 @@ function rebalanceBadgeIcon(kind) {
 
 function buildRebalanceRow(row) {
   const item = el("li", "rebalance-row");
+  fillRebalanceRow(item, row);
+  return item;
+}
+
+function fillRebalanceRow(item, row) {
+  item.dataset.key = row.key;
+  item.replaceChildren();
   const main = el("div", "rebalance-row__main");
 
   const top = el("div", "rebalance-row__top");
@@ -1481,11 +1490,6 @@ function buildRebalanceRow(row) {
     fill.style.width = `${clampedCurrent.toFixed(2)}%`;
     fill.style.background = row.color;
     if (clampedCurrent < 0.8) fill.style.minWidth = "6px";
-    if (clampedCurrent >= 8) {
-      const value = el("span", "rebalance-fill__label", currentText);
-      if (isLightHex(row.color)) value.classList.add("is-dark");
-      fill.append(value);
-    }
     track.append(fill);
   }
   const marker = el("span", "rebalance-target-line");
@@ -1523,26 +1527,52 @@ function buildRebalanceRow(row) {
   badge.append(rebalanceBadgeIcon(badgeKind), el("span", null, badgeText));
 
   item.append(main, badge);
-  return item;
 }
 
-function paintRebalanceCard(kind, rows, emptyText) {
+function dashboardShouldReorder(options) {
+  const force = !!(options && options.force);
+  return force || ((!options || options.sort !== false) && !deficitSortPending);
+}
+
+function paintRebalanceCard(kind, rows, emptyText, reorder) {
   const body = document.querySelector(`.rebalance-card[data-chart="${kind}"] .rebalance-card__body`);
   if (!body) return;
-  body.replaceChildren();
   if (!rows.length) {
-    body.append(el("p", "chart-empty", emptyText));
+    body.replaceChildren(el("p", "chart-empty", emptyText));
     return;
   }
-  const list = el("ul", "rebalance-list");
-  rows.forEach((row) => list.append(buildRebalanceRow(row)));
-  body.append(list);
+  let list = body.querySelector(".rebalance-list");
+  if (!list) {
+    list = el("ul", "rebalance-list");
+    rows.forEach((row) => list.append(buildRebalanceRow(row)));
+    body.replaceChildren(list);
+    return;
+  }
+  const current = [...list.querySelectorAll(":scope > .rebalance-row")];
+  const byKey = new Map(current.map((item) => [item.dataset.key, item]));
+  const nextKeys = new Set(rows.map((row) => row.key));
+  current.forEach((item) => {
+    if (!nextKeys.has(item.dataset.key)) item.remove();
+  });
+  rows.forEach((row) => {
+    const item = byKey.get(row.key);
+    if (item) fillRebalanceRow(item, row);
+    else list.append(buildRebalanceRow(row));
+  });
+  if (!reorder) return;
+  const before = [...list.querySelectorAll(":scope > .rebalance-row")].map((item) => item.dataset.key);
+  const order = rows.map((row) => row.key);
+  const changed = order.length !== before.length || order.some((key, index) => key !== before[index]);
+  if (changed) {
+    moveRows(list, order, ":scope > .rebalance-row", (row) => row.dataset.key);
+  }
 }
 
-function paintDashboard() {
+function paintDashboard(options) {
   if (!state.list || state.view !== "dashboard") return;
-  paintRebalanceCard("classes", classAllocationRows(), t("chartClassEmpty"));
-  paintRebalanceCard("assets", assetAllocationRows(), t("chartAssetEmpty"));
+  const reorder = dashboardShouldReorder(options);
+  paintRebalanceCard("classes", classAllocationRows(), t("chartClassEmpty"), reorder);
+  paintRebalanceCard("assets", assetAllocationRows(), t("chartAssetEmpty"), reorder);
 }
 
 function rebalanceCard(kind, title) {
