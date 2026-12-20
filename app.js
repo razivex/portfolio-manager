@@ -394,10 +394,12 @@ function saveQuotes() {
   }
 }
 
+const CURRENCY_SYMBOL = { BRL: "R$", USD: "$", BTC: "₿" };
+
 function syncCurrency() {
   const selected = currentCurrency();
   const value = document.querySelector("#settingsCurrencyValue");
-  if (value) value.textContent = selected;
+  if (value) value.textContent = CURRENCY_SYMBOL[selected] || selected;
   document.querySelectorAll(".currency-menu__option").forEach((option) => {
     const isSelected = option.dataset.currency === selected;
     option.disabled = false;

@@ -105,8 +105,17 @@
       tabindex="-1"
     >
       <div class="settings-view__header">
-        <h1 id="settingsTitle" data-i18n="settings">Settings</h1>
-        <button id="settingsCloseBtn" class="settings-view__close" type="button" data-i18n="close" data-i18n-attr="aria-label" aria-label="Close">×</button>
+        <div class="settings-view__heading">
+          <svg class="settings-view__gear" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.59-.22l-2.39.96a7.2 7.2 0 0 0-1.65-.94l-.36-2.54a.5.5 0 0 0-.48-.41h-3.84a.5.5 0 0 0-.47.41l-.36 2.54c-.6.24-1.15.57-1.65.94l-2.39-.96a.5.5 0 0 0-.59.22L2.74 8.87a.5.5 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.05.7 1.65.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.6-.24 1.15-.57 1.65-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.5.5 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" />
+          </svg>
+          <h1 id="settingsTitle" data-i18n="settings">Settings</h1>
+        </div>
+        <button id="settingsCloseBtn" class="settings-view__close" type="button" data-i18n="close" data-i18n-attr="aria-label" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
       </div>
       <div id="settingsMenu" class="settings-menu" data-i18n="settings" data-i18n-attr="aria-label" aria-label="Settings">
         <nav class="settings-menu__nav" role="tablist" aria-orientation="vertical">
@@ -119,7 +128,13 @@
             aria-selected="true"
             aria-controls="settingsPanelLanguage"
           >
-            <span class="settings-menu__label" data-i18n="language">Language</span>
+            <span class="settings-menu__lead">
+              <svg class="settings-menu__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.8" />
+                <path d="M3.75 12h16.5M12 3.75c2.2 2.5 3.4 5.3 3.4 8.25S14.2 17.75 12 20.25C9.8 17.75 8.6 14.95 8.6 12S9.8 6.25 12 3.75z" fill="none" stroke="currentColor" stroke-width="1.8" />
+              </svg>
+              <span class="settings-menu__label" data-i18n="language">Language</span>
+            </span>
             <span id="settingsLangFlag" class="settings-menu__flag settings-menu__flag--en" aria-hidden="true"></span>
           </button>
           <button
@@ -131,8 +146,13 @@
             aria-selected="false"
             aria-controls="settingsPanelCurrency"
           >
-            <span class="settings-menu__label" data-i18n="currency">Currency</span>
-            <span id="settingsCurrencyValue" class="settings-menu__value">BRL</span>
+            <span class="settings-menu__lead">
+              <svg class="settings-menu__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3.5v17M16.2 7.2c0-1.7-1.9-2.9-4.2-2.9S7.8 5.5 7.8 7.2s1.8 2.6 4.2 3 4.2 1.3 4.2 3.1-1.9 3.1-4.2 3.1-4.2-1.2-4.2-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+              <span class="settings-menu__label" data-i18n="currency">Currency</span>
+            </span>
+            <span id="settingsCurrencyValue" class="settings-menu__value">R$</span>
           </button>
           <button
             id="settingsNavAllocation"
@@ -143,7 +163,13 @@
             aria-selected="false"
             aria-controls="settingsPanelAllocation"
           >
-            <span class="settings-menu__label" data-i18n="allocation">Allocation</span>
+            <span class="settings-menu__lead">
+              <svg class="settings-menu__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8H12V4.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                <path d="M14.2 4.6A7.8 7.8 0 0 1 19.4 9.8h-5.2V4.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+              </svg>
+              <span class="settings-menu__label" data-i18n="allocation">Allocation</span>
+            </span>
           </button>
           <button
             id="settingsNavBackup"
@@ -154,7 +180,13 @@
             aria-selected="false"
             aria-controls="settingsPanelBackup"
           >
-            <span class="settings-menu__label" data-i18n="backup">Backup</span>
+            <span class="settings-menu__lead">
+              <svg class="settings-menu__icon" viewBox="0 0 24 24" aria-hidden="true">
+                <ellipse cx="12" cy="7" rx="6.5" ry="2.6" fill="none" stroke="currentColor" stroke-width="1.8" />
+                <path d="M5.5 7v5c0 1.5 2.9 2.6 6.5 2.6s6.5-1.1 6.5-2.6V7M5.5 12v5c0 1.5 2.9 2.6 6.5 2.6s6.5-1.1 6.5-2.6v-5" fill="none" stroke="currentColor" stroke-width="1.8" />
+              </svg>
+              <span class="settings-menu__label" data-i18n="backup">Backup</span>
+            </span>
           </button>
         </nav>
         <div class="settings-menu__panels">
@@ -164,6 +196,18 @@
             role="tabpanel"
             aria-labelledby="settingsNavLanguage"
           >
+            <header class="settings-section">
+              <span class="settings-section__mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.8" />
+                  <path d="M3.75 12h16.5M12 3.75c2.2 2.5 3.4 5.3 3.4 8.25S14.2 17.75 12 20.25C9.8 17.75 8.6 14.95 8.6 12S9.8 6.25 12 3.75z" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </span>
+              <div class="settings-section__copy">
+                <h2 class="settings-section__title" data-i18n="language">Language</h2>
+                <p class="settings-section__lead" data-i18n="languageLead">Choose the language used across the app.</p>
+              </div>
+            </header>
             <div id="langMenu" class="notifications-menu lang-menu" role="radiogroup" data-i18n="language" data-i18n-attr="aria-label" aria-label="Language">
               <button
                 class="notifications-menu__option lang-menu__option lang-menu__option--en is-selected"
@@ -202,6 +246,17 @@
             aria-labelledby="settingsNavCurrency"
             hidden
           >
+            <header class="settings-section">
+              <span class="settings-section__mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 3.5v17M16.2 7.2c0-1.7-1.9-2.9-4.2-2.9S7.8 5.5 7.8 7.2s1.8 2.6 4.2 3 4.2 1.3 4.2 3.1-1.9 3.1-4.2 3.1-4.2-1.2-4.2-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+              <div class="settings-section__copy">
+                <h2 class="settings-section__title" data-i18n="currency">Currency</h2>
+                <p class="settings-section__lead" data-i18n="currencyLead">Choose the currency used to show values.</p>
+              </div>
+            </header>
             <div id="currencyMenu" class="notifications-menu currency-menu" role="radiogroup" data-i18n="currency" data-i18n-attr="aria-label" aria-label="Currency">
               <button
                 class="notifications-menu__option currency-menu__option is-selected"
@@ -260,6 +315,18 @@
             aria-labelledby="settingsNavAllocation"
             hidden
           >
+            <header class="settings-section">
+              <span class="settings-section__mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 4.2a7.8 7.8 0 1 0 7.8 7.8H12V4.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                  <path d="M14.2 4.6A7.8 7.8 0 0 1 19.4 9.8h-5.2V4.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <div class="settings-section__copy">
+                <h2 class="settings-section__title" data-i18n="allocation">Allocation</h2>
+                <p class="settings-section__lead" data-i18n="allocationLead">Set how much of the portfolio each class should hold.</p>
+              </div>
+            </header>
             <div id="allocationMenu" class="notifications-menu allocation-menu" role="group" data-i18n="allocation" data-i18n-attr="aria-label" aria-label="Allocation">
               <div class="notifications-menu__option allocation-menu__option">
                 <span class="notifications-menu__header">
@@ -328,20 +395,42 @@
             aria-labelledby="settingsNavBackup"
             hidden
           >
+            <header class="settings-section">
+              <span class="settings-section__mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <ellipse cx="12" cy="7" rx="6.5" ry="2.6" fill="none" stroke="currentColor" stroke-width="1.8" />
+                  <path d="M5.5 7v5c0 1.5 2.9 2.6 6.5 2.6s6.5-1.1 6.5-2.6V7M5.5 12v5c0 1.5 2.9 2.6 6.5 2.6s6.5-1.1 6.5-2.6v-5" fill="none" stroke="currentColor" stroke-width="1.8" />
+                </svg>
+              </span>
+              <div class="settings-section__copy">
+                <h2 class="settings-section__title" data-i18n="backup">Backup</h2>
+                <p class="settings-section__lead" data-i18n="backupLead">Keep your portfolio data safe and restore it whenever needed.</p>
+              </div>
+            </header>
             <div id="backupMenu" class="notifications-menu backup-menu" role="group" data-i18n="backup" data-i18n-attr="aria-label" aria-label="Backup">
               <div class="notifications-menu__option backup-menu__option">
-                <span class="notifications-menu__header">
-                  <span class="notifications-menu__label" data-i18n="exportBackup">Export backup</span>
-                  <button id="backupExport" class="backup-menu__button" type="button" data-i18n="export">Export</button>
+                <span class="backup-menu__copy">
+                  <span class="notifications-menu__label" data-i18n="exportBackup">Export Backup</span>
+                  <span class="notifications-menu__desc" data-i18n="exportDesc">Save a copy of your portfolio data to a file.</span>
                 </span>
-                <span class="notifications-menu__desc" data-i18n="exportDesc">Save currency, allocation, and each holding's amount and grade.</span>
+                <button id="backupExport" class="backup-menu__button" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4.5v10M8 10.5l4 4 4-4M6.5 19h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span data-i18n="export">Export</span>
+                </button>
               </div>
               <div class="notifications-menu__option backup-menu__option">
-                <span class="notifications-menu__header">
-                  <span class="notifications-menu__label" data-i18n="importBackup">Import backup</span>
-                  <button id="backupImport" class="backup-menu__button" type="button" data-i18n="import">Import</button>
+                <span class="backup-menu__copy">
+                  <span class="notifications-menu__label" data-i18n="importBackup">Import Backup</span>
+                  <span class="notifications-menu__desc" data-i18n="importDesc">Restore your portfolio from a backup file.</span>
                 </span>
-                <span class="notifications-menu__desc" data-i18n="importDesc">Replace the portfolio with a backup file.</span>
+                <button id="backupImport" class="backup-menu__button backup-menu__button--ghost" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 15.5v-10M8 9.5l4-4 4 4M6.5 19h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  <span data-i18n="import">Import</span>
+                </button>
               </div>
               <p id="backupStatus" class="backup-menu__status" role="status"></p>
             </div>

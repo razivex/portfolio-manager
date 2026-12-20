@@ -257,15 +257,15 @@ body.settings-open #app { overflow: hidden; }
   max-height: min(566px, calc(100vh - 48px));
   min-height: 0;
   margin: 0;
-  padding: 28px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   cursor: default;
   outline: none;
   color: #e7e9ea;
-  background: #12243f;
-  border: 1px solid #2d3a4d;
+  background: #0c1522;
+  border: 1px solid #24344c;
   border-radius: 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
@@ -276,15 +276,34 @@ body.settings-open #app { overflow: hidden; }
   justify-content: space-between;
   gap: 12px;
   flex-shrink: 0;
-  margin: 0 0 16px;
+  margin: 0;
+  padding: 16px 18px;
+  background: #1a2942;
+  border-bottom: 1px solid #24344c;
+}
+
+.settings-view__heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.settings-view__gear {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  fill: currentColor;
+  color: #3d8dff;
 }
 
 .settings-view h1 {
-  flex: 1;
   min-width: 0;
   margin: 0;
-  color: #e7e9ea;
-  font-size: 1.5rem;
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .settings-view__close {
@@ -292,24 +311,27 @@ body.settings-open #app { overflow: hidden; }
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   padding: 0;
-  border: 1px solid #2d3a4d;
+  border: 1px solid #31445e;
   border-radius: 8px;
-  background: rgba(15, 20, 25, 0.45);
-  color: #b8c4d4;
-  font-size: 1.4rem;
-  font-weight: 600;
-  line-height: 1;
+  background: transparent;
+  color: #c5d0de;
   cursor: pointer;
+}
+
+.settings-view__close svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .settings-view__close:hover,
 .settings-view__close:focus {
-  border-color: var(--blue);
-  color: var(--blue);
-  background: rgba(15, 20, 25, 0.7);
+  border-color: #4d6790;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.04);
   outline: none;
 }
 
@@ -323,20 +345,20 @@ body.settings-open #app { overflow: hidden; }
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: 10px;
-  border: 1px solid #2d3a4d;
-  background: #0f1419;
+  border-radius: 0;
+  border: none;
+  background: transparent;
 }
 
 .settings-menu__nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   width: 156px;
   flex-shrink: 0;
-  padding: 8px 6px;
-  border-right: 1px solid #2d3a4d;
-  background: rgba(15, 20, 25, 0.55);
+  padding: 10px 6px 8px 4px;
+  border-right: 1px solid #24344c;
+  background: #121c31;
   overflow: hidden;
 }
 
@@ -346,32 +368,48 @@ body.settings-open #app { overflow: hidden; }
   justify-content: space-between;
   gap: 6px;
   width: 100%;
-  min-height: 36px;
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 8px 8px 8px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
-  color: #9aa7b8;
+  color: #c5d0de;
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   text-align: left;
   white-space: nowrap;
 }
 
+.settings-menu__lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.settings-menu__icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: block;
+}
+
 .settings-menu__nav-item:hover,
 .settings-menu__nav-item:focus {
-  background: rgba(15, 20, 25, 0.7);
-  color: var(--blue);
+  background: rgba(13, 78, 184, 0.18);
+  color: #e7e9ea;
   outline: none;
 }
 
 .settings-menu__nav-item.is-active,
 .settings-menu__nav-item.is-active:hover,
 .settings-menu__nav-item.is-active:focus {
-  background: rgba(13, 78, 184, 0.12);
-  color: var(--blue);
+  background: #0d4eb8;
+  color: #fff;
+  box-shadow: inset 3px 0 0 #9ec4ff;
 }
 
 .settings-menu__nav-item:disabled,
@@ -388,6 +426,7 @@ body.settings-open #app { overflow: hidden; }
 .settings-menu__nav-item.is-unavailable.is-active:focus {
   background: transparent;
   color: #5c6b7c;
+  box-shadow: none;
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -400,20 +439,31 @@ body.settings-open #app { overflow: hidden; }
 }
 
 .settings-menu__value {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #0d4eb8;
+  color: #fff;
   font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--blue);
+  font-weight: 700;
   letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.settings-menu__nav-item.is-active .settings-menu__value {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
 }
 
 .settings-menu__flag {
-  width: 16px;
-  height: 11px;
+  width: 18px;
+  height: 12px;
   flex-shrink: 0;
-  border-radius: 1px;
+  border-radius: 2px;
   background-repeat: no-repeat;
   background-position: center;
-  background-size: contain;
+  background-size: cover;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 .settings-menu__flag--en {
@@ -431,6 +481,7 @@ body.settings-open #app { overflow: hidden; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: #0c1522;
 }
 
 .settings-menu__panel {
@@ -446,19 +497,76 @@ body.settings-open #app { overflow: hidden; }
 
 .settings-menu__panel[hidden] { display: none; }
 
+.settings-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 16px 16px 14px;
+}
+
+.settings-section__mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #0d4eb8;
+  color: #fff;
+}
+
+.settings-section__mark svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.settings-section__copy {
+  min-width: 0;
+}
+
+.settings-section__title {
+  margin: 0;
+  color: #fff;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.settings-section__lead {
+  margin: 3px 0 0;
+  color: #8ea0b8;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
 .notifications-menu {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   flex: 1;
   width: 100%;
   min-height: 0;
   margin: 0;
+  padding: 0 16px 16px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: none;
   border-radius: 0;
   background: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.notifications-menu::-webkit-scrollbar { width: 6px; }
+.notifications-menu::-webkit-scrollbar-track { background: transparent; }
+.notifications-menu::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
 }
 
 .notifications-menu__option {
@@ -470,11 +578,10 @@ body.settings-open #app { overflow: hidden; }
   flex: 0 0 auto;
   width: 100%;
   min-height: auto;
-  padding: 12px 14px;
-  border: none;
-  border-bottom: 1px solid #2d3a4d;
-  border-radius: 0;
-  background: transparent;
+  padding: 14px 16px;
+  border: 1px solid #2a3d56;
+  border-radius: 12px;
+  background: #17283c;
   color: #d5dde8;
   font-family: inherit;
   font-weight: 400;
@@ -484,7 +591,7 @@ body.settings-open #app { overflow: hidden; }
   overflow: visible;
 }
 
-.notifications-menu__option:last-child { border-bottom: none; }
+.notifications-menu__option:last-child { border-bottom: 1px solid #2a3d56; }
 
 .notifications-menu__header {
   display: flex;
@@ -516,16 +623,20 @@ body.settings-open #app { overflow: hidden; }
   white-space: normal;
 }
 
-.notifications-menu__option:hover,
-.notifications-menu__option:focus {
-  background: rgba(13, 78, 184, 0.06);
+.lang-menu__option:hover,
+.lang-menu__option:focus,
+.currency-menu__option:hover,
+.currency-menu__option:focus {
+  background: #182844;
+  border-color: #3a5274;
   color: #e7e9ea;
   outline: none;
 }
 
 .currency-menu__option.is-selected {
-  background: transparent;
+  background: #17283c;
   color: #d5dde8;
+  border-color: #2f558c;
   box-shadow: inset 3px 0 0 var(--blue);
 }
 
@@ -575,8 +686,9 @@ body.settings-open #app { overflow: hidden; }
 }
 
 .lang-menu__option.is-selected {
-  background: transparent;
+  background: #17283c;
   color: #d5dde8;
+  border-color: #2f558c;
   box-shadow: inset 3px 0 0 var(--blue);
 }
 
@@ -595,24 +707,50 @@ body.settings-open #app { overflow: hidden; }
 .allocation-menu__option,
 .backup-menu__option { cursor: default; }
 
+.backup-menu__option {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 .backup-menu__option:hover,
-.backup-menu__option:focus { background: transparent; }
+.backup-menu__option:focus { background: #17283c; }
+
+.backup-menu__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
 
 .backup-menu__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   flex: none;
-  height: 22px;
+  height: 36px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 14px;
   border: 1px solid #0d4eb8;
-  border-radius: 999px;
+  border-radius: 10px;
   background: #0d4eb8;
-  color: #e7e9ea;
+  color: #fff;
   font-family: inherit;
-  font-size: 0.62rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   line-height: 1;
   cursor: pointer;
+}
+
+.backup-menu__button svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  flex: none;
 }
 
 .backup-menu__button:hover,
@@ -622,9 +760,22 @@ body.settings-open #app { overflow: hidden; }
   outline: none;
 }
 
+.backup-menu__button--ghost {
+  background: transparent;
+  border-color: #3d7ae0;
+  color: #9ec4ff;
+}
+
+.backup-menu__button--ghost:hover,
+.backup-menu__button--ghost:focus {
+  background: rgba(13, 78, 184, 0.16);
+  border-color: #5b93f0;
+  color: #fff;
+}
+
 .backup-menu__status {
   margin: 0;
-  padding: 0 14px 12px;
+  padding: 0 2px;
   min-height: 1.2em;
   font-size: 0.74rem;
   line-height: 1.35;
@@ -713,8 +864,11 @@ input.allocation-menu__value {
 .allocation-total {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #2a3d56;
+  border-radius: 12px;
+  background: #17283c;
 }
 
 .allocation-total__track {
@@ -1776,11 +1930,12 @@ dialog::backdrop { background: rgba(4, 16, 40, 0.62); }
     max-width: calc(100vw - 32px);
     height: min(1014px, calc(100vh - 32px));
     max-height: min(1014px, calc(100vh - 32px));
-    padding: 28px;
+    padding: 0;
   }
 
-  .settings-view__header { margin-bottom: 12px; }
-  .settings-view h1 { font-size: 1.5rem; }
+  .settings-view__header { margin-bottom: 0; padding: 14px 14px; }
+  .settings-view h1 { font-size: 1.2rem; }
+  .settings-view__gear { width: 22px; height: 22px; }
 
   .settings-menu {
     flex-direction: row;
@@ -1790,35 +1945,49 @@ dialog::backdrop { background: rgba(4, 16, 40, 0.62); }
   .settings-menu__nav {
     flex-direction: column;
     width: 118px;
-    padding: 6px 4px;
+    padding: 2px 4px 2px 0;
     overflow-x: hidden;
     overflow-y: auto;
-    border-right: 1px solid #2d3a4d;
+    border-right: 1px solid #24344c;
     border-bottom: none;
   }
 
   .settings-menu__nav-item {
-    min-height: 30px;
+    min-height: 40px;
     padding: 6px 8px;
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     line-height: 1.2;
-    gap: 4px;
+    gap: 6px;
     justify-content: space-between;
     white-space: normal;
   }
+
+  .settings-menu__lead { gap: 6px; }
+  .settings-menu__icon { width: 16px; height: 16px; }
 
   .settings-menu__label {
     overflow: visible;
     text-overflow: unset;
   }
 
-  .settings-menu__value { font-size: 0.58rem; }
-  .settings-menu__flag { width: 14px; height: 10px; }
+  .settings-menu__value { font-size: 0.58rem; padding: 2px 5px; }
+  .settings-menu__flag { width: 16px; height: 11px; }
+
+  .settings-section { padding: 2px 10px 10px; gap: 10px; }
+  .settings-section__mark { width: 36px; height: 36px; border-radius: 10px; }
+  .settings-section__mark svg { width: 18px; height: 18px; }
+  .settings-section__title { font-size: 1rem; }
+  .settings-section__lead { font-size: 0.72rem; }
+
+  .notifications-menu { padding: 0 10px 12px; gap: 8px; }
 
   .notifications-menu__option {
     padding: 10px 12px;
     gap: 4px;
   }
+
+  .backup-menu__option { gap: 10px; }
+  .backup-menu__button { height: 32px; padding: 0 10px; font-size: 0.74rem; }
 
   .notifications-menu__label { font-size: 0.76rem; }
   .notifications-menu__desc { font-size: 0.66rem; line-height: 1.3; }
