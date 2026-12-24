@@ -5,7 +5,7 @@ const CURRENCIES = ["BRL", "USD", "BTC"];
 const FX_CODES = ["BRL", "BTC"];
 const TYPE_LABEL = {
   "us-stock": "US stock",
-  "us-reit": "US REIT",
+  "us-reit": "REIT",
   "us-etf": "US ETF",
   "br-stock": "BR stock",
   "br-fii": "BR FII",

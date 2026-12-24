@@ -1,6 +1,6 @@
 # Portfolio
 
-One list of US stocks, US REITs, US ETFs, Brazilian stocks, Brazilian FIIs, Brazilian ETFs, and crypto.
+One list of US stocks, REITs, US ETFs, Brazilian stocks, Brazilian FIIs, Brazilian ETFs, and crypto.
 
 Open `index.html` in the browser. Nothing else has to be running.
 
@@ -42,18 +42,18 @@ The class targets are the ones in Settings:
 | Class | Target | Starting value | Starting share |
 | --- | ---: | ---: | ---: |
 | US Stocks | 50% | $17,500 | 70% |
-| US REITs | 30% | $5,000 | 20% |
+| REITs | 30% | $5,000 | 20% |
 | Crypto | 20% | $2,500 | 10% |
 
-The wallet is three US stocks, two US REITs, Bitcoin, and Monero. PEP, MA, AMD, AVB, and CCI were drawn at random from large US listings. Each class starts split into equal dollars, so the grades are what make the holdings unequal.
+The wallet is three US stocks, two REITs, Bitcoin, and Monero. PEP, MA, AMD, AVB, and CCI were drawn at random from large US listings. Each class starts split into equal dollars, so the grades are what make the holdings unequal.
 
 | Holding | Class | Grade | Starts at | Target share of the portfolio |
 | --- | --- | ---: | ---: | ---: |
 | PepsiCo (PEP) | US Stocks | 8 | $5,833.33 | 26.67% |
 | Mastercard (MA) | US Stocks | 5 | $5,833.33 | 16.67% |
 | AMD | US Stocks | 2 | $5,833.33 | 6.67% |
-| AvalonBay (AVB) | US REITs | 7 | $2,500 | 21% |
-| Crown Castle (CCI) | US REITs | 3 | $2,500 | 9% |
+| AvalonBay (AVB) | REITs | 7 | $2,500 | 21% |
+| Crown Castle (CCI) | REITs | 3 | $2,500 | 9% |
 | Bitcoin | Crypto | 9 | $1,250 | 18% |
 | Monero | Crypto | 1 | $1,250 | 2% |
 
@@ -74,7 +74,7 @@ At month 240 the portfolio is worth $265,000:
 | Class | Target | End value | End share | Deposits received |
 | --- | ---: | ---: | ---: | ---: |
 | US Stocks | 50% | $131,500 | 49.62% | $114,000 |
-| US REITs | 30% | $80,000 | 30.19% | $75,000 |
+| REITs | 30% | $80,000 | 30.19% | $75,000 |
 | Crypto | 20% | $53,500 | 20.19% | $51,000 |
 
 ### Holdings
