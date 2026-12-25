@@ -279,10 +279,15 @@ function isTickerName(symbol, value) {
   return typeof value === "string" && value.trim().toUpperCase() === String(symbol || "").trim().toUpperCase();
 }
 
+function cryptoTv(asset) {
+  const id = String((asset && asset.coinId) || (asset && asset.symbol) || "").trim().toLowerCase();
+  return id ? `crypto:${id}` : null;
+}
+
 function normalizeAsset(asset, preserveNormalizedName = false) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
-  const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim() && !isTickerName(symbol, asset.normalizedName)
+  const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim()
     ? (preserveNormalizedName ? asset.normalizedName : cleanOfficialName(asset.normalizedName))
     : null;
   const isBr = String(asset.type || "").startsWith("br-");
@@ -301,7 +306,7 @@ function normalizeAsset(asset, preserveNormalizedName = false) {
   const next = {
     symbol,
     name,
-    originalName: isTickerName(symbol, originalName) ? null : originalName,
+    originalName,
     type: asset.type,
     currency: asset.currency || null,
     tv: asset.tv || null,
@@ -309,12 +314,14 @@ function normalizeAsset(asset, preserveNormalizedName = false) {
     amount: canonicalAmount(asset.amount),
     grade: canonicalGrade(asset.grade),
     exchange: resolveExchange(asset),
-    normalizedName: normalizedName || (asset.type === "crypto" ? (formatOfficialName(shortName(name)) || name) : null),
+    normalizedName: normalizedName || (asset.type === "crypto" && !isTickerName(symbol, name)
+      ? (formatOfficialName(shortName(name)) || name)
+      : null),
   };
   if (next.type === "crypto") {
     next.coinId = next.coinId || KNOWN_COINS[raw] || KNOWN_COINS[symbol] || null;
     next.currency = "USD";
-    next.tv = null;
+    next.tv = cryptoTv(next);
     return next;
   }
   if (String(next.type).startsWith("br-")) next.tv = next.tv || `BMFBOVESPA:${symbol}`;
@@ -1708,7 +1715,7 @@ function addAsset(result) {
     originalName: result.name,
     type: result.type,
     currency: result.currency || null,
-    tv: result.tv || null,
+    tv: result.type === "crypto" ? cryptoTv(result) : (result.tv || null),
     coinId: result.coinId || null,
     exchange: resolveExchange(result),
     normalizedName: result.type === "crypto" ? (formatOfficialName(shortName(initialName)) || initialName) : null,
@@ -1952,7 +1959,9 @@ function fillMissingNames() {
   if (!state.list) return;
   const pending = [];
   state.list.assets.forEach((asset) => {
-    if (!asset.originalName) pending.push(resolveOriginalName(asset));
+    if (!asset.originalName || !asset.currency || (asset.type === "crypto" && !asset.coinId)) {
+      pending.push(resolveOriginalName(asset));
+    }
     if (needsOfficialName(asset)) pending.push(resolveOfficialName(asset));
   });
   return Promise.allSettled(pending);
@@ -1980,16 +1989,40 @@ async function resolveOriginalName(asset) {
     }
     if (!match || !state.list) return;
     const stored = state.list.assets.find((item) => assetKey(item) === key);
-    if (!stored || stored.originalName) return;
-    stored.originalName = match.name;
+    if (!stored) return;
+    let dirty = false;
+    if (!stored.originalName && match.name) {
+      stored.originalName = match.name;
+      dirty = true;
+    }
+    if (!stored.currency && match.currency) {
+      stored.currency = match.currency;
+      dirty = true;
+    }
+    if (!stored.coinId && match.coinId) {
+      stored.coinId = match.coinId;
+      if (stored.type === "crypto") stored.tv = cryptoTv(stored);
+      dirty = true;
+    }
+    if (!stored.tv && match.tv) {
+      stored.tv = match.tv;
+      dirty = true;
+    }
+    if (!stored.exchange && match.exchange) {
+      stored.exchange = match.exchange;
+      dirty = true;
+    }
     if (!stored.normalizedName) {
       const short = shortName(match.name) || match.name;
       stored.normalizedName = String(stored.type).startsWith("br-") || stored.type === "crypto"
         ? (formatOfficialName(short) || short)
         : short;
+      dirty = true;
     }
-    save();
-    paintStoredName(stored);
+    if (dirty) {
+      save();
+      paintStoredName(stored);
+    }
   } catch {
     // Keep the name missing so a later refresh can retry.
   }
@@ -2006,7 +2039,10 @@ function resolveOfficialName(asset) {
     if (!stored) return;
     const isBr = String(stored.type).startsWith("br-");
     const fromApi = isBr ? formatOfficialName(name) : cleanOfficialName(name);
-    const full = fromApi || formatOfficialName(stored.name) || cleanOfficialName(stored.name);
+    const savedFallback = isTickerName(stored.symbol, stored.name)
+      ? null
+      : (formatOfficialName(stored.name) || cleanOfficialName(stored.name));
+    const full = fromApi || savedFallback;
     if (!full) return;
     const normalized = fromApi ? (shortName(full) || full) : (formatOfficialName(shortName(full)) || full);
     if (stored.name === full && stored.normalizedName === normalized) return;
@@ -2564,16 +2600,16 @@ function refreshBackupStatus() {
 
 function backupPayload(date = new Date()) {
   const assets = (state.list ? state.list.assets : []).map((asset) => {
-    const displayed = asset.normalizedName || displayName(asset) || null;
+    const displayed = asset.normalizedName || displayName(asset) || asset.symbol;
     return {
       symbol: asset.symbol,
-      name: asset.originalName || (!isTickerName(asset.symbol, asset.name) ? asset.name : null),
+      name: asset.originalName || asset.name || asset.symbol,
       type: asset.type,
       currency: asset.currency || null,
-      tv: asset.tv || null,
+      tv: asset.type === "crypto" ? cryptoTv(asset) : (asset.tv || null),
       coinId: asset.coinId || null,
       exchange: resolveExchange(asset),
-      normalizedName: displayed && !isTickerName(asset.symbol, displayed) ? displayed : null,
+      normalizedName: displayed,
       amount: asset.amount == null ? null : String(asset.amount),
       grade: asset.grade == null ? null : String(asset.grade),
     };
@@ -2591,6 +2627,21 @@ function backupPayload(date = new Date()) {
 function backupFileName(date) {
   const pad = (value) => String(value).padStart(2, "0");
   return `portfolio-manager-backup-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.json`;
+}
+
+function validBackupAsset(asset) {
+  if (!asset || typeof asset.symbol !== "string" || !asset.symbol.trim() || !TYPE_LABEL[asset.type]) return false;
+  if (typeof asset.exchange !== "string" || !asset.exchange.trim()) return false;
+  if (typeof asset.tv !== "string" || !asset.tv.trim()) return false;
+  if (asset.type === "crypto" && (!asset.tv.startsWith("crypto:") || !asset.tv.slice(7).trim())) return false;
+  if (typeof asset.name !== "string" || !asset.name.trim()) return false;
+  if (typeof asset.normalizedName !== "string" || !asset.normalizedName.trim()) return false;
+  if (!Object.prototype.hasOwnProperty.call(asset, "currency") || (asset.currency !== null && !CURRENCIES.includes(asset.currency))) return false;
+  if (!Object.prototype.hasOwnProperty.call(asset, "coinId") || (asset.coinId !== null && typeof asset.coinId !== "string")) return false;
+  if (asset.type === "crypto" && (typeof asset.coinId !== "string" || !asset.coinId.trim())) return false;
+  if (!Object.prototype.hasOwnProperty.call(asset, "amount") || (asset.amount !== null && typeof asset.amount !== "string")) return false;
+  if (!Object.prototype.hasOwnProperty.call(asset, "grade") || (asset.grade !== null && typeof asset.grade !== "string")) return false;
+  return true;
 }
 
 async function exportBackup() {
@@ -2615,12 +2666,17 @@ function portfolioFromBackup(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   if (typeof data.version === "boolean" || data.version == null || data.version === "" || Number(data.version) !== 1) return null;
   if (typeof data.createdAt !== "string" || !data.createdAt.trim() || Number.isNaN(new Date(data.createdAt).getTime())) return null;
-  const currency = CURRENCIES.includes(data.currency) ? data.currency : "BRL";
-  const assets = Array.isArray(data.assets)
-    ? data.assets
-        .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-        .map((asset) => normalizeAsset(asset, true))
-    : [];
+  if (typeof data.backedUpAt !== "string" || !data.backedUpAt.trim() || Number.isNaN(new Date(data.backedUpAt).getTime())) return null;
+  if (!CURRENCIES.includes(data.currency)) return null;
+  if (data.allocation != null) {
+    if (typeof data.allocation !== "object" || Array.isArray(data.allocation)) return null;
+    if (!ALLOCATION_IDS.every((id) => Object.prototype.hasOwnProperty.call(data.allocation, id) && Number.isFinite(Number(data.allocation[id])))) return null;
+  }
+  if (!Array.isArray(data.assets)) return null;
+  const backupAssets = data.assets;
+  if (backupAssets.some((asset) => !validBackupAsset(asset))) return null;
+  const currency = data.currency;
+  const assets = backupAssets.map((asset) => normalizeAsset(asset, true));
   return {
     version: 1,
     createdAt: data.createdAt,
