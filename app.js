@@ -278,7 +278,10 @@ function resolveExchange(asset) {
 function normalizeAsset(asset) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
-  const normalizedName = typeof asset.normalizedName === "string" ? cleanOfficialName(asset.normalizedName) : null;
+  const savedNormalizedName = typeof asset.normalizedName === "string" ? cleanOfficialName(asset.normalizedName) : null;
+  const normalizedName = typeof asset.name === "string" && asset.name.includes("&")
+    ? formatOfficialName(shortName(asset.name))
+    : savedNormalizedName;
   const rawName = asset.name || normalizedName || symbol;
   const name = normalizedName ? rawName : (formatOfficialName(rawName) || rawName);
   const next = {
@@ -323,10 +326,15 @@ function loadList() {
     const savedAllocation = data.allocation;
     const migratedReit = !!(savedAllocation && typeof savedAllocation === "object" && savedAllocation["us-reit"] == null && savedAllocation.reit != null);
     data.allocation = canonicalAllocation(savedAllocation);
+    let namesMigrated = false;
     data.assets = data.assets
       .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-      .map(normalizeAsset);
-    if (!currencyOk || migratedReit) {
+      .map((asset) => {
+        const next = normalizeAsset(asset);
+        if (next.normalizedName !== (asset.normalizedName || null)) namesMigrated = true;
+        return next;
+      });
+    if (!currencyOk || migratedReit || namesMigrated) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch {
@@ -1135,7 +1143,7 @@ function shortName(name) {
   const words = String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
   if (!words.length) return "";
   const last = words.length - 1;
-  words[last] = (words[last].match(/^[\p{L}\p{N}]+/u) || [""])[0];
+  words[last] = (words[last].match(/^[\p{L}\p{N}&]+/u) || [""])[0];
   return words.filter(Boolean).join(" ");
 }
 
@@ -1742,7 +1750,7 @@ function formatOfficialName(value) {
     const chars = Array.from(word);
     const first = chars[0].toLocaleUpperCase("pt-BR");
     const rest = chars.slice(1).join("").toLocaleLowerCase("pt-BR");
-    return first + rest;
+    return (first + rest).replace(/&([\p{L}])/gu, (_, letter) => `&${letter.toLocaleUpperCase("pt-BR")}`);
   }).join(" ");
 }
 
