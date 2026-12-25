@@ -2606,7 +2606,7 @@ function backupPayload(date = new Date()) {
       name: asset.originalName || asset.name || asset.symbol,
       type: asset.type,
       currency: asset.currency || null,
-      tv: asset.type === "crypto" ? cryptoTv(asset) : (asset.tv || null),
+      tv: (asset.type === "crypto" ? cryptoTv(asset) : (asset.tv || null))?.toUpperCase() || null,
       coinId: asset.coinId || null,
       exchange: resolveExchange(asset),
       normalizedName: displayed,
