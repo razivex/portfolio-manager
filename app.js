@@ -294,6 +294,7 @@ function normalizeAsset(asset, preserveNormalizedName = false) {
   const next = {
     symbol,
     name,
+    originalName: typeof asset.originalName === "string" ? asset.originalName : (asset.name || symbol),
     type: asset.type,
     currency: asset.currency || null,
     tv: asset.tv || null,
@@ -1697,6 +1698,7 @@ function addAsset(result) {
   state.list.assets.push({
     symbol: result.symbol,
     name: initialName,
+    originalName: result.name,
     type: result.type,
     currency: result.currency || null,
     tv: result.tv || null,
@@ -2516,7 +2518,7 @@ function refreshBackupStatus() {
 function backupPayload(date = new Date()) {
   const assets = (state.list ? state.list.assets : []).map((asset) => ({
     symbol: asset.symbol,
-    name: asset.name,
+    name: asset.originalName || asset.name,
     type: asset.type,
     currency: asset.currency || null,
     tv: asset.tv || null,
