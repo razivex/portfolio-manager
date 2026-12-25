@@ -263,23 +263,35 @@ function canonicalAmount(value) {
   return decPart ? `${intPart}.${decPart}` : intPart;
 }
 
+function resolveExchange(asset) {
+  if (!asset) return null;
+  if (asset.type === "crypto") return "crypto";
+  if (asset.exchange) return String(asset.exchange).trim() || null;
+  if (typeof asset.tv === "string" && asset.tv.includes(":")) {
+    const prefix = asset.tv.split(":")[0].toUpperCase();
+    if (prefix) return prefix === "BMFBOVESPA" ? "B3" : prefix;
+  }
+  if (String(asset.type || "").startsWith("br-")) return "B3";
+  return null;
+}
+
 function normalizeAsset(asset) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
-  const isBr = String(asset.type || "").startsWith("br-");
-  const normalizedName = isBr ? formatOfficialName(asset.normalizedName) : cleanOfficialName(asset.normalizedName);
+  const normalizedName = typeof asset.normalizedName === "string" ? cleanOfficialName(asset.normalizedName) : null;
+  const rawName = asset.name || normalizedName || symbol;
+  const name = normalizedName ? rawName : (formatOfficialName(rawName) || rawName);
   const next = {
     symbol,
-    name: normalizedName || asset.name || symbol,
+    name,
     type: asset.type,
     currency: asset.currency || null,
     tv: asset.tv || null,
     coinId: asset.coinId || null,
     amount: canonicalAmount(asset.amount),
     grade: canonicalGrade(asset.grade),
-    exchange: asset.exchange || null,
-    normalizedName,
-    normalizedFrom: asset.normalizedFrom || null,
+    exchange: resolveExchange(asset),
+    normalizedName: normalizedName || (asset.type === "crypto" ? (formatOfficialName(shortName(name)) || name) : null),
   };
   if (next.type === "crypto") {
     next.coinId = next.coinId || KNOWN_COINS[raw] || KNOWN_COINS[symbol] || null;
@@ -311,16 +323,10 @@ function loadList() {
     const savedAllocation = data.allocation;
     const migratedReit = !!(savedAllocation && typeof savedAllocation === "object" && savedAllocation["us-reit"] == null && savedAllocation.reit != null);
     data.allocation = canonicalAllocation(savedAllocation);
-    let namesFormatted = false;
     data.assets = data.assets
       .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-      .map((asset) => {
-        const before = asset.normalizedName || null;
-        const next = normalizeAsset(asset);
-        if (next.normalizedName && next.normalizedName !== before) namesFormatted = true;
-        return next;
-      });
-    if (!currencyOk || migratedReit || namesFormatted) {
+      .map(normalizeAsset);
+    if (!currencyOk || migratedReit) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch {
@@ -1133,6 +1139,11 @@ function shortName(name) {
   return words.filter(Boolean).join(" ");
 }
 
+function displayName(asset) {
+  if (asset && asset.normalizedName) return asset.normalizedName;
+  return formatOfficialName(shortName(asset ? asset.name : "")) || "";
+}
+
 function moveHoldingField(field, shift) {
   const list = field.closest(".assets");
   if (!list) return;
@@ -1166,7 +1177,7 @@ function assetRow(asset) {
   identity.append(typeBadge(asset.type));
   const who = el("div", "who");
   const fullName = String(asset.name || "");
-  const visibleName = shortName(fullName);
+  const visibleName = displayName(asset);
   const name = el("p", "name", visibleName);
   if (visibleName !== fullName.trim()) name.title = fullName;
   who.append(name, el("p", "symbol", asset.symbol));
@@ -1404,7 +1415,7 @@ function classAllocationRows() {
 }
 
 function assetChartLabel(asset) {
-  const name = shortName(asset.name);
+  const name = displayName(asset);
   const symbol = String(asset.symbol || "").toUpperCase();
   if (!name || name.toUpperCase() === symbol) return symbol;
   return `${name} (${symbol})`;
@@ -1667,16 +1678,16 @@ function sameAsset(asset, result) {
 function addAsset(result) {
   if (!state.list) return;
   if (state.list.assets.some((asset) => sameAsset(asset, result))) return;
+  const initialName = formatOfficialName(result.name) || result.name;
   state.list.assets.push({
     symbol: result.symbol,
-    name: result.name,
+    name: initialName,
     type: result.type,
     currency: result.currency || null,
     tv: result.tv || null,
     coinId: result.coinId || null,
-    exchange: result.exchange || null,
-    normalizedName: null,
-    normalizedFrom: null,
+    exchange: resolveExchange(result),
+    normalizedName: result.type === "crypto" ? (formatOfficialName(shortName(initialName)) || initialName) : null,
     amount: null,
     grade: null,
   });
@@ -1895,7 +1906,7 @@ async function officialName(asset, force) {
 
 function paintStoredName(asset) {
   const fullName = String(asset.name || "");
-  const visibleName = shortName(fullName);
+  const visibleName = displayName(asset);
   if (state.view === "dashboard") {
     renderDashboard();
     return;
@@ -1908,18 +1919,9 @@ function paintStoredName(asset) {
   else name.removeAttribute("title");
 }
 
-function expectedNameSource(type) {
-  if (type === "br-stock") return "trading";
-  if (type === "br-fii" || type === "br-etf") return "official";
-  if (type === "us-stock" || type === "us-reit" || type === "us-etf") return "edgar";
-  return null;
-}
-
 function needsOfficialName(asset) {
   if (!asset || asset.type === "crypto") return false;
-  if (!asset.normalizedName) return true;
-  const expected = expectedNameSource(asset.type);
-  return expected !== null && asset.normalizedFrom !== expected;
+  return !asset.normalizedName;
 }
 
 function fillMissingNames() {
@@ -1939,13 +1941,13 @@ function resolveOfficialName(asset) {
     const stored = state.list.assets.find((item) => assetKey(item) === key);
     if (!stored) return;
     const isBr = String(stored.type).startsWith("br-");
-    const resolved = isBr ? formatOfficialName(name) : cleanOfficialName(name);
-    if (!resolved) return;
-    const from = expectedNameSource(stored.type);
-    if (stored.normalizedName === resolved && stored.name === resolved && stored.normalizedFrom === from) return;
-    stored.normalizedName = resolved;
-    stored.name = resolved;
-    stored.normalizedFrom = from;
+    const fromApi = isBr ? formatOfficialName(name) : cleanOfficialName(name);
+    const full = fromApi || formatOfficialName(stored.name) || cleanOfficialName(stored.name);
+    if (!full) return;
+    const normalized = fromApi ? (shortName(full) || full) : (formatOfficialName(shortName(full)) || full);
+    if (stored.name === full && stored.normalizedName === normalized) return;
+    stored.name = full;
+    stored.normalizedName = normalized;
     save();
     paintStoredName(stored);
   }).catch(() => {});
@@ -2086,7 +2088,7 @@ async function searchMarkets(query, signal) {
 }
 
 async function resolveMissing(signal) {
-  const missing = state.list.assets.filter((asset) => asset.type.startsWith("us-") && !asset.tv);
+  const missing = state.list.assets.filter((asset) => asset.type.startsWith("us-") && (!asset.tv || !asset.exchange));
   if (!missing.length) return;
   const rows = await scan("america", {
     symbols: {
@@ -2100,9 +2102,18 @@ async function resolveMissing(signal) {
     const matches = rows.map(mapRow).map(classifyListed).filter((item) => item && item.symbol === asset.symbol);
     matches.sort((a, b) => US_EXCHANGES.indexOf(a.exchange) - US_EXCHANGES.indexOf(b.exchange));
     if (!matches[0]) continue;
-    asset.tv = matches[0].tv;
-    if (!asset.currency) asset.currency = matches[0].currency;
-    dirty = true;
+    if (!asset.tv && matches[0].tv) {
+      asset.tv = matches[0].tv;
+      dirty = true;
+    }
+    if (!asset.exchange && matches[0].exchange) {
+      asset.exchange = matches[0].exchange;
+      dirty = true;
+    }
+    if (!asset.currency && matches[0].currency) {
+      asset.currency = matches[0].currency;
+      dirty = true;
+    }
   }
   if (dirty) save();
 }
@@ -2495,14 +2506,14 @@ function backupPayload(date = new Date()) {
     currency: asset.currency || null,
     tv: asset.tv || null,
     coinId: asset.coinId || null,
-    exchange: asset.exchange || null,
-    normalizedName: asset.normalizedName || null,
-    normalizedFrom: asset.normalizedFrom || null,
+    exchange: resolveExchange(asset),
+    normalizedName: asset.normalizedName || displayName(asset) || null,
     amount: asset.amount == null ? null : String(asset.amount),
     grade: asset.grade == null ? null : String(asset.grade),
   }));
   return {
     version: 1,
+    createdAt: (state.list && state.list.createdAt) || date.toISOString(),
     backedUpAt: date.toISOString(),
     currency: currentCurrency(),
     allocation: canonicalAllocation(currentAllocation()),
@@ -2534,21 +2545,18 @@ function exportBackup() {
 
 function portfolioFromBackup(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  if (data.version != null && Number(data.version) !== 1) return null;
-  if (!CURRENCIES.includes(data.currency)) return null;
-  if (!Array.isArray(data.assets)) return null;
-  const assets = [];
-  for (const asset of data.assets) {
-    if (!asset || !asset.symbol || !TYPE_LABEL[asset.type]) return null;
-    assets.push(normalizeAsset(asset));
-  }
-  const createdAt = typeof data.createdAt === "string" && !Number.isNaN(new Date(data.createdAt).getTime())
-    ? data.createdAt
-    : (state.list && state.list.createdAt) || new Date().toISOString();
+  if (typeof data.version === "boolean" || data.version == null || data.version === "" || Number(data.version) !== 1) return null;
+  if (typeof data.createdAt !== "string" || !data.createdAt.trim() || Number.isNaN(new Date(data.createdAt).getTime())) return null;
+  const currency = CURRENCIES.includes(data.currency) ? data.currency : "BRL";
+  const assets = Array.isArray(data.assets)
+    ? data.assets
+        .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
+        .map(normalizeAsset)
+    : [];
   return {
     version: 1,
-    createdAt,
-    currency: data.currency,
+    createdAt: data.createdAt,
+    currency,
     allocation: canonicalAllocation(data.allocation),
     assets,
   };
@@ -2557,14 +2565,41 @@ function portfolioFromBackup(data) {
 function applyBackup(data) {
   const next = portfolioFromBackup(data);
   if (!next) return false;
+  refreshController?.abort();
+  refreshSeq += 1;
+  for (const key of nameLookupSeq.keys()) {
+    nameLookupSeq.set(key, nameLookupSeq.get(key) + 1);
+  }
+  nameCatalogs.stocks = null;
+  nameCatalogs.funds.clear();
+  nameCatalogs.edgar = null;
+  nameInflight.clear();
+  nameRefresh.clear();
+  state.quotes.clear();
+  state.fx = { USD: 1 };
+  state.updatedAt = null;
+  try {
+    localStorage.removeItem(QUOTES_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    state.storageError = true;
+  }
   state.list = next;
   state.draftCurrency = next.currency;
   state.draftAllocation = canonicalAllocation(next.allocation);
   state.brokenCache = false;
+  state.valuesHidden = typeof data.valuesHidden === "boolean" ? data.valuesHidden : false;
+  const nextLang = typeof data.language === "string" && SUPPORTED_LANGS.includes(data.language)
+    ? data.language
+    : DEFAULT_LANG;
   save();
+  applyValueVisibility();
+  setLanguage(nextLang);
   render();
   syncAllocation();
   fillMissingNames();
+  if (pollTimer) refreshPrices();
+  else ensurePolling();
   return true;
 }
 
