@@ -275,10 +275,14 @@ function resolveExchange(asset) {
   return null;
 }
 
+function isTickerName(symbol, value) {
+  return typeof value === "string" && value.trim().toUpperCase() === String(symbol || "").trim().toUpperCase();
+}
+
 function normalizeAsset(asset, preserveNormalizedName = false) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
-  const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim()
+  const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim() && !isTickerName(symbol, asset.normalizedName)
     ? (preserveNormalizedName ? asset.normalizedName : cleanOfficialName(asset.normalizedName))
     : null;
   const isBr = String(asset.type || "").startsWith("br-");
@@ -291,10 +295,13 @@ function normalizeAsset(asset, preserveNormalizedName = false) {
       : savedNormalizedName));
   const rawName = asset.name || normalizedName || symbol;
   const name = normalizedName ? rawName : (formatOfficialName(rawName) || rawName);
+  const originalName = typeof asset.originalName === "string"
+    ? asset.originalName
+    : (typeof asset.name === "string" ? asset.name : null);
   const next = {
     symbol,
     name,
-    originalName: typeof asset.originalName === "string" ? asset.originalName : (asset.name || symbol),
+    originalName: isTickerName(symbol, originalName) ? null : originalName,
     type: asset.type,
     currency: asset.currency || null,
     tv: asset.tv || null,
@@ -1943,9 +1950,49 @@ function needsOfficialName(asset) {
 
 function fillMissingNames() {
   if (!state.list) return;
+  const pending = [];
   state.list.assets.forEach((asset) => {
-    if (needsOfficialName(asset)) resolveOfficialName(asset);
+    if (!asset.originalName) pending.push(resolveOriginalName(asset));
+    if (needsOfficialName(asset)) pending.push(resolveOfficialName(asset));
   });
+  return Promise.allSettled(pending);
+}
+
+async function resolveOriginalName(asset) {
+  const key = assetKey(asset);
+  try {
+    let match = null;
+    if (asset.tv && asset.type !== "crypto") {
+      const market = String(asset.type).startsWith("br-") ? "brazil" : "america";
+      try {
+        const rows = await scan(market, {
+          symbols: { tickers: [asset.tv], query: { types: [] } },
+          columns: COLUMNS,
+        });
+        match = rows.map(mapRow).map(classifyListed).find((result) => result && assetKey(result) === key && result.tv === asset.tv) || null;
+      } catch {
+        // Fall back to the same search used by the add-asset picker.
+      }
+    }
+    if (!match) {
+      const results = await searchMarkets(asset.symbol);
+      match = results.find((result) => assetKey(result) === key && (!asset.tv || !result.tv || result.tv === asset.tv));
+    }
+    if (!match || !state.list) return;
+    const stored = state.list.assets.find((item) => assetKey(item) === key);
+    if (!stored || stored.originalName) return;
+    stored.originalName = match.name;
+    if (!stored.normalizedName) {
+      const short = shortName(match.name) || match.name;
+      stored.normalizedName = String(stored.type).startsWith("br-") || stored.type === "crypto"
+        ? (formatOfficialName(short) || short)
+        : short;
+    }
+    save();
+    paintStoredName(stored);
+  } catch {
+    // Keep the name missing so a later refresh can retry.
+  }
 }
 
 function resolveOfficialName(asset) {
@@ -1953,7 +2000,7 @@ function resolveOfficialName(asset) {
   const seq = (nameLookupSeq.get(key) || 0) + 1;
   nameLookupSeq.set(key, seq);
   const force = nameRefresh.delete(key) || false;
-  officialName(asset, force).then((name) => {
+  return officialName(asset, force).then((name) => {
     if (nameLookupSeq.get(key) !== seq || !state.list) return;
     const stored = state.list.assets.find((item) => assetKey(item) === key);
     if (!stored) return;
@@ -2516,18 +2563,21 @@ function refreshBackupStatus() {
 }
 
 function backupPayload(date = new Date()) {
-  const assets = (state.list ? state.list.assets : []).map((asset) => ({
-    symbol: asset.symbol,
-    name: asset.originalName || asset.name,
-    type: asset.type,
-    currency: asset.currency || null,
-    tv: asset.tv || null,
-    coinId: asset.coinId || null,
-    exchange: resolveExchange(asset),
-    normalizedName: asset.normalizedName || displayName(asset) || null,
-    amount: asset.amount == null ? null : String(asset.amount),
-    grade: asset.grade == null ? null : String(asset.grade),
-  }));
+  const assets = (state.list ? state.list.assets : []).map((asset) => {
+    const displayed = asset.normalizedName || displayName(asset) || null;
+    return {
+      symbol: asset.symbol,
+      name: asset.originalName || (!isTickerName(asset.symbol, asset.name) ? asset.name : null),
+      type: asset.type,
+      currency: asset.currency || null,
+      tv: asset.tv || null,
+      coinId: asset.coinId || null,
+      exchange: resolveExchange(asset),
+      normalizedName: displayed && !isTickerName(asset.symbol, displayed) ? displayed : null,
+      amount: asset.amount == null ? null : String(asset.amount),
+      grade: asset.grade == null ? null : String(asset.grade),
+    };
+  });
   return {
     version: 1,
     createdAt: (state.list && state.list.createdAt) || date.toISOString(),
@@ -2543,7 +2593,8 @@ function backupFileName(date) {
   return `portfolio-manager-backup-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.json`;
 }
 
-function exportBackup() {
+async function exportBackup() {
+  await fillMissingNames();
   const date = new Date();
   const payload = backupPayload(date);
   const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
