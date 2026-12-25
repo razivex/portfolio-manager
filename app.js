@@ -280,8 +280,8 @@ function isTickerName(symbol, value) {
 }
 
 function cryptoTv(asset) {
-  const id = String((asset && asset.coinId) || (asset && asset.symbol) || "").trim().toLowerCase();
-  return id ? `crypto:${id}` : null;
+  const ticker = String((asset && asset.symbol) || "").trim().toUpperCase();
+  return ticker ? `CRYPTO:${ticker}` : null;
 }
 
 function normalizeAsset(asset, preserveNormalizedName = false) {
@@ -2633,7 +2633,7 @@ function validBackupAsset(asset) {
   if (!asset || typeof asset.symbol !== "string" || !asset.symbol.trim() || !TYPE_LABEL[asset.type]) return false;
   if (typeof asset.exchange !== "string" || !asset.exchange.trim()) return false;
   if (typeof asset.tv !== "string" || !asset.tv.trim()) return false;
-  if (asset.type === "crypto" && (!asset.tv.startsWith("crypto:") || !asset.tv.slice(7).trim())) return false;
+  if (asset.type === "crypto" && (!asset.tv.startsWith("CRYPTO:") || !asset.tv.slice(7).trim())) return false;
   if (typeof asset.name !== "string" || !asset.name.trim()) return false;
   if (typeof asset.normalizedName !== "string" || !asset.normalizedName.trim()) return false;
   if (!Object.prototype.hasOwnProperty.call(asset, "currency") || (asset.currency !== null && !CURRENCIES.includes(asset.currency))) return false;
