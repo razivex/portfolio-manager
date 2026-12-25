@@ -275,13 +275,20 @@ function resolveExchange(asset) {
   return null;
 }
 
-function normalizeAsset(asset) {
+function normalizeAsset(asset, preserveNormalizedName = false) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
-  const savedNormalizedName = typeof asset.normalizedName === "string" ? cleanOfficialName(asset.normalizedName) : null;
-  const normalizedName = typeof asset.name === "string" && asset.name.includes("&")
-    ? formatOfficialName(shortName(asset.name))
-    : savedNormalizedName;
+  const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim()
+    ? (preserveNormalizedName ? asset.normalizedName : cleanOfficialName(asset.normalizedName))
+    : null;
+  const isBr = String(asset.type || "").startsWith("br-");
+  const normalizedName = preserveNormalizedName
+    ? savedNormalizedName
+    : (savedNormalizedName && typeof asset.name === "string"
+      ? (isBr ? formatOfficialName(shortName(asset.name)) : shortName(asset.name))
+    : (typeof asset.name === "string" && asset.name.includes("&")
+      ? formatOfficialName(shortName(asset.name))
+      : savedNormalizedName));
   const rawName = asset.name || normalizedName || symbol;
   const name = normalizedName ? rawName : (formatOfficialName(rawName) || rawName);
   const next = {
@@ -2559,7 +2566,7 @@ function portfolioFromBackup(data) {
   const assets = Array.isArray(data.assets)
     ? data.assets
         .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-        .map(normalizeAsset)
+        .map((asset) => normalizeAsset(asset, true))
     : [];
   return {
     version: 1,
