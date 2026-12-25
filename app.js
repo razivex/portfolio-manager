@@ -8,7 +8,7 @@ const TYPE_LABEL = {
   "us-reit": "REIT",
   "us-etf": "US ETF",
   "br-stock": "BR stock",
-  "br-fii": "BR FII",
+  "br-fii": "FII",
   "br-etf": "BR ETF",
   crypto: "Crypto",
 };

@@ -1,6 +1,6 @@
 # Portfolio
 
-One list of US stocks, REITs, US ETFs, Brazilian stocks, Brazilian FIIs, Brazilian ETFs, and crypto.
+One list of US stocks, REITs, US ETFs, Brazilian stocks, FIIs, Brazilian ETFs, and crypto.
 
 Open `index.html` in the browser. Nothing else has to be running.
 
