@@ -266,15 +266,20 @@ function canonicalAmount(value) {
 function normalizeAsset(asset) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
+  const isBr = String(asset.type || "").startsWith("br-");
+  const normalizedName = isBr ? formatOfficialName(asset.normalizedName) : cleanOfficialName(asset.normalizedName);
   const next = {
     symbol,
-    name: asset.name || symbol,
+    name: normalizedName || asset.name || symbol,
     type: asset.type,
     currency: asset.currency || null,
     tv: asset.tv || null,
     coinId: asset.coinId || null,
     amount: canonicalAmount(asset.amount),
     grade: canonicalGrade(asset.grade),
+    exchange: asset.exchange || null,
+    normalizedName,
+    normalizedFrom: asset.normalizedFrom || null,
   };
   if (next.type === "crypto") {
     next.coinId = next.coinId || KNOWN_COINS[raw] || KNOWN_COINS[symbol] || null;
@@ -306,10 +311,16 @@ function loadList() {
     const savedAllocation = data.allocation;
     const migratedReit = !!(savedAllocation && typeof savedAllocation === "object" && savedAllocation["us-reit"] == null && savedAllocation.reit != null);
     data.allocation = canonicalAllocation(savedAllocation);
+    let namesFormatted = false;
     data.assets = data.assets
       .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-      .map(normalizeAsset);
-    if (!currencyOk || migratedReit) {
+      .map((asset) => {
+        const before = asset.normalizedName || null;
+        const next = normalizeAsset(asset);
+        if (next.normalizedName && next.normalizedName !== before) namesFormatted = true;
+        return next;
+      });
+    if (!currencyOk || migratedReit || namesFormatted) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch {
@@ -1150,6 +1161,7 @@ function bindHoldingKeys(field) {
 function assetRow(asset) {
   const view = priceView(asset);
   const row = el("li", "asset");
+  row.dataset.assetKey = assetKey(asset);
   const identity = el("div", "identity");
   identity.append(typeBadge(asset.type));
   const who = el("div", "who");
@@ -1662,6 +1674,9 @@ function addAsset(result) {
     currency: result.currency || null,
     tv: result.tv || null,
     coinId: result.coinId || null,
+    exchange: result.exchange || null,
+    normalizedName: null,
+    normalizedFrom: null,
     amount: null,
     grade: null,
   });
@@ -1672,6 +1687,7 @@ function addAsset(result) {
   saveQuotes();
   render();
   refreshPrices();
+  resolveOfficialName(result);
 }
 
 function removeAsset(asset) {
@@ -1679,9 +1695,260 @@ function removeAsset(asset) {
   const key = assetKey(asset);
   state.list.assets = state.list.assets.filter((item) => assetKey(item) !== key);
   state.quotes.delete(key);
+  nameRefresh.add(key);
+  nameLookupSeq.set(key, (nameLookupSeq.get(key) || 0) + 1);
   save();
   saveQuotes();
   render();
+}
+
+const BRASIL_API = "https://brasilapi.com.br/api";
+const EDGAR_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json";
+const FUND_TYPES = ["FII", "SETORIAL", "FIAGRO-FII", "FIAGRO-FIDC", "FIAGRO-FIP", "FIP", "FIA"];
+const nameCatalogs = { stocks: null, funds: new Map(), edgar: null };
+const nameInflight = new Map();
+const nameRefresh = new Set();
+const nameLookupSeq = new Map();
+
+function loadCatalogOnce(cacheKey, force, loader) {
+  if (!force && nameInflight.has(cacheKey)) return nameInflight.get(cacheKey);
+  const promise = loader().finally(() => {
+    if (nameInflight.get(cacheKey) === promise) nameInflight.delete(cacheKey);
+  });
+  if (!force) nameInflight.set(cacheKey, promise);
+  return promise;
+}
+
+function cleanOfficialName(value) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  return text || null;
+}
+
+function formatOfficialName(value) {
+  const text = cleanOfficialName(value);
+  if (!text) return null;
+  return text.split(" ").map((word) => {
+    const chars = Array.from(word);
+    const first = chars[0].toLocaleUpperCase("pt-BR");
+    const rest = chars.slice(1).join("").toLocaleLowerCase("pt-BR");
+    return first + rest;
+  }).join(" ");
+}
+
+function issuerCode(symbol) {
+  return String(symbol || "").toUpperCase().replace(/\d+$/, "");
+}
+
+function tickerForms(symbol) {
+  const raw = String(symbol || "").toUpperCase();
+  return [...new Set([raw, raw.replace(/\./g, "-"), raw.replace(/-/g, ".")])];
+}
+
+function exchangeBucket(value) {
+  const text = String(value || "").toUpperCase();
+  if (text.includes("NASDAQ")) return "NASDAQ";
+  if (text.includes("CBOE") || text.includes("BATS")) return "CBOE";
+  if (text.includes("AMEX") || text.includes("AMERICAN")) return "AMEX";
+  if (text.includes("NYSE")) return "NYSE";
+  return text;
+}
+
+async function readJson(url) {
+  const response = await fetch(url, {
+    cache: "no-store",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
+async function stockCatalog(force) {
+  if (!force && nameCatalogs.stocks) return nameCatalogs.stocks;
+  return loadCatalogOnce("stocks", force, async () => {
+    try {
+      const rows = await readJson(`${BRASIL_API}/tickers/b3/acoes/v1`);
+      const map = new Map();
+      if (Array.isArray(rows)) {
+        rows.forEach((row) => {
+          const issuer = String(row.issuing_company || "").toUpperCase();
+          if (!issuer) return;
+          const trading = cleanOfficialName(row.trading_name);
+          const company = cleanOfficialName(row.company_name);
+          if (!trading && !company) return;
+          if (!map.has(issuer)) {
+            map.set(issuer, { trading, company });
+          } else {
+            const existing = map.get(issuer);
+            if (!existing.trading && trading) existing.trading = trading;
+            if (!existing.company && company) existing.company = company;
+          }
+        });
+      }
+      nameCatalogs.stocks = map;
+    } catch {
+      if (!nameCatalogs.stocks) return null;
+    }
+    return nameCatalogs.stocks;
+  });
+}
+
+async function fundCatalog(type, force) {
+  if (!force && nameCatalogs.funds.has(type)) return nameCatalogs.funds.get(type);
+  return loadCatalogOnce(`fund:${type}`, force, async () => {
+    try {
+      const rows = await readJson(`${BRASIL_API}/tickers/b3/fundos/v1/${encodeURIComponent(type)}`);
+      const map = new Map();
+      if (Array.isArray(rows)) {
+        rows.forEach((row) => {
+          const acronym = String(row.acronym || "").toUpperCase();
+          const name = cleanOfficialName(row.fund_name) || cleanOfficialName(row.company_name) || cleanOfficialName(row.trading_name);
+          if (acronym && name && !map.has(acronym)) map.set(acronym, name);
+        });
+      }
+      nameCatalogs.funds.set(type, map);
+    } catch {
+      if (!nameCatalogs.funds.has(type)) return null;
+    }
+    return nameCatalogs.funds.get(type);
+  });
+}
+
+function fundMatch(map, symbol) {
+  if (!map) return null;
+  const ticker = String(symbol || "").toUpperCase();
+  const root = issuerCode(ticker);
+  return map.get(ticker) || (root !== ticker ? map.get(root) : null) || null;
+}
+
+async function edgarCatalog(force) {
+  if (!force && nameCatalogs.edgar) return nameCatalogs.edgar;
+  return loadCatalogOnce("edgar", force, async () => {
+    try {
+      const payload = await readJson(EDGAR_TICKERS_URL);
+      const fields = Array.isArray(payload.fields) ? payload.fields : [];
+      const nameAt = fields.indexOf("name");
+      const tickerAt = fields.indexOf("ticker");
+      const exchangeAt = fields.indexOf("exchange");
+      const map = new Map();
+      (payload.data || []).forEach((row) => {
+        if (!Array.isArray(row)) return;
+        const ticker = String(row[tickerAt] || "").toUpperCase();
+        const name = cleanOfficialName(row[nameAt]);
+        if (!ticker || !name) return;
+        const entry = { name, exchange: row[exchangeAt] || "" };
+        tickerForms(ticker).forEach((form) => {
+          if (!map.has(form)) map.set(form, []);
+          map.get(form).push(entry);
+        });
+      });
+      nameCatalogs.edgar = map;
+    } catch {
+      if (!nameCatalogs.edgar) return null;
+    }
+    return nameCatalogs.edgar;
+  });
+}
+
+function pickEdgarName(rows, exchange) {
+  if (!rows || !rows.length) return null;
+  const wanted = exchangeBucket(exchange);
+  const same = wanted ? rows.filter((row) => exchangeBucket(row.exchange) === wanted) : [];
+  const listed = rows.filter((row) => exchangeBucket(row.exchange) !== "OTC");
+  const pool = same.length ? same : (listed.length ? listed : rows);
+  return pool[0].name;
+}
+
+async function officialName(asset, force) {
+  const type = asset.type;
+  const symbol = String(asset.symbol || "").toUpperCase();
+  if (!symbol || type === "crypto") return null;
+  if (type === "br-stock") {
+    const map = await stockCatalog(force);
+    const entry = map ? map.get(issuerCode(symbol)) : null;
+    return entry ? entry.trading || entry.company || null : null;
+  }
+  if (type === "br-fii") {
+    const map = await fundCatalog("FII", force);
+    return fundMatch(map, symbol);
+  }
+  if (type === "br-etf") {
+    const stockMap = await stockCatalog(force);
+    const fromStock = stockMap ? stockMap.get(issuerCode(symbol)) : null;
+    if (fromStock) return fromStock.company || fromStock.trading || null;
+    for (const fundType of FUND_TYPES) {
+      const map = await fundCatalog(fundType, force);
+      const name = fundMatch(map, symbol);
+      if (name) return name;
+    }
+    return null;
+  }
+  if (type === "us-stock" || type === "us-reit" || type === "us-etf") {
+    if (asset.exchange && !US_EXCHANGES.includes(asset.exchange)) return null;
+    const map = await edgarCatalog(force);
+    if (!map) return null;
+    const rows = tickerForms(symbol).flatMap((form) => map.get(form) || []);
+    return pickEdgarName(rows, asset.exchange);
+  }
+  return null;
+}
+
+function paintStoredName(asset) {
+  const fullName = String(asset.name || "");
+  const visibleName = shortName(fullName);
+  if (state.view === "dashboard") {
+    renderDashboard();
+    return;
+  }
+  const key = window.CSS && CSS.escape ? CSS.escape(assetKey(asset)) : assetKey(asset);
+  const name = document.querySelector(`.asset[data-asset-key="${key}"] .name`);
+  if (!name) return;
+  name.textContent = visibleName;
+  if (visibleName !== fullName.trim()) name.title = fullName;
+  else name.removeAttribute("title");
+}
+
+function expectedNameSource(type) {
+  if (type === "br-stock") return "trading";
+  if (type === "br-fii" || type === "br-etf") return "official";
+  if (type === "us-stock" || type === "us-reit" || type === "us-etf") return "edgar";
+  return null;
+}
+
+function needsOfficialName(asset) {
+  if (!asset || asset.type === "crypto") return false;
+  if (!asset.normalizedName) return true;
+  const expected = expectedNameSource(asset.type);
+  return expected !== null && asset.normalizedFrom !== expected;
+}
+
+function fillMissingNames() {
+  if (!state.list) return;
+  state.list.assets.forEach((asset) => {
+    if (needsOfficialName(asset)) resolveOfficialName(asset);
+  });
+}
+
+function resolveOfficialName(asset) {
+  const key = assetKey(asset);
+  const seq = (nameLookupSeq.get(key) || 0) + 1;
+  nameLookupSeq.set(key, seq);
+  const force = nameRefresh.delete(key) || false;
+  officialName(asset, force).then((name) => {
+    if (nameLookupSeq.get(key) !== seq || !state.list) return;
+    const stored = state.list.assets.find((item) => assetKey(item) === key);
+    if (!stored) return;
+    const isBr = String(stored.type).startsWith("br-");
+    const resolved = isBr ? formatOfficialName(name) : cleanOfficialName(name);
+    if (!resolved) return;
+    const from = expectedNameSource(stored.type);
+    if (stored.normalizedName === resolved && stored.name === resolved && stored.normalizedFrom === from) return;
+    stored.normalizedName = resolved;
+    stored.name = resolved;
+    stored.normalizedFrom = from;
+    save();
+    paintStoredName(stored);
+  }).catch(() => {});
 }
 
 async function scan(market, body, signal) {
@@ -2228,6 +2495,9 @@ function backupPayload(date = new Date()) {
     currency: asset.currency || null,
     tv: asset.tv || null,
     coinId: asset.coinId || null,
+    exchange: asset.exchange || null,
+    normalizedName: asset.normalizedName || null,
+    normalizedFrom: asset.normalizedFrom || null,
     amount: asset.amount == null ? null : String(asset.amount),
     grade: asset.grade == null ? null : String(asset.grade),
   }));
@@ -2294,6 +2564,7 @@ function applyBackup(data) {
   save();
   render();
   syncAllocation();
+  fillMissingNames();
   return true;
 }
 
@@ -2496,6 +2767,7 @@ loadQuotes();
 syncCurrency();
 syncAllocation();
 render();
+fillMissingNames();
 if (state.list) ensurePolling();
 onLanguageChange(() => {
   refreshAllocationLabels();

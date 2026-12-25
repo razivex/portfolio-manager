@@ -6,7 +6,7 @@ Open `index.html` in the browser. Nothing else has to be running.
 
 ## How the app works
 
-Search adds a holding. Each row stores an amount, up to 8 decimal places, and a grade from 0 to 10. The grade is how large that holding should be inside its class. A grade of 8 next to grades of 5 and 2 should hold 8/15 of the class.
+Search adds a holding. The ticker stays as chosen. After it is added, Brazilian stocks use the BrasilAPI trading name (falling back to the company name), other Brazilian assets (FIIs and ETFs) use the BrasilAPI fund or company name (falling back to the trading name), and US-listed names come from SEC EDGAR unchanged. Crypto names stay as the search returned them. Removing a holding drops its saved name and quote, so adding it again looks the name up again. A holding with no saved normalized name is looked up again the next time the page opens. BrasilAPI saved names capitalize only the first letter of each word. Each row stores an amount, up to 8 decimal places, and a grade from 0 to 10. The grade is how large that holding should be inside its class. A grade of 8 next to grades of 5 and 2 should hold 8/15 of the class.
 
 Settings holds four choices:
 
