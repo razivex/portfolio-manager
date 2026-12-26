@@ -266,7 +266,7 @@ function canonicalAmount(value) {
 function resolveExchange(asset) {
   if (!asset) return null;
   if (asset.type === "crypto") return "crypto";
-  if (asset.exchange) return String(asset.exchange).trim() || null;
+  if (asset.exchange) return String(asset.exchange).trim().toUpperCase() || null;
   if (typeof asset.tv === "string" && asset.tv.includes(":")) {
     const prefix = asset.tv.split(":")[0].toUpperCase();
     if (prefix) return prefix === "BMFBOVESPA" ? "B3" : prefix;
@@ -309,7 +309,7 @@ function normalizeAsset(asset, preserveNormalizedName = false) {
     originalName,
     type: asset.type,
     currency: asset.currency || null,
-    tv: asset.tv || null,
+    tv: typeof asset.tv === "string" ? asset.tv.toUpperCase() : null,
     coinId: asset.coinId || null,
     amount: canonicalAmount(asset.amount),
     grade: canonicalGrade(asset.grade),
@@ -2598,6 +2598,36 @@ function refreshBackupStatus() {
   if (status && status.dataset.key) status.textContent = t(status.dataset.key);
 }
 
+function lowercaseBackupValue(value) {
+  if (typeof value === "string") return value.toLowerCase();
+  if (Array.isArray(value)) return value.map(lowercaseBackupValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key.toLowerCase(), lowercaseBackupValue(item)]));
+  }
+  return value;
+}
+
+function backupField(object, key) {
+  if (!object || typeof object !== "object") return undefined;
+  if (Object.prototype.hasOwnProperty.call(object, key)) return object[key];
+  return object[key.toLowerCase()];
+}
+
+function normalizeBackupAssetShape(asset) {
+  return {
+    symbol: backupField(asset, "symbol"),
+    name: backupField(asset, "name"),
+    type: backupField(asset, "type"),
+    currency: typeof backupField(asset, "currency") === "string" ? backupField(asset, "currency").toUpperCase() : backupField(asset, "currency"),
+    tv: backupField(asset, "tv"),
+    coinId: backupField(asset, "coinId"),
+    exchange: backupField(asset, "exchange"),
+    normalizedName: backupField(asset, "normalizedName"),
+    amount: backupField(asset, "amount"),
+    grade: backupField(asset, "grade"),
+  };
+}
+
 function backupPayload(date = new Date()) {
   const assets = (state.list ? state.list.assets : []).map((asset) => {
     const displayed = asset.normalizedName || displayName(asset) || asset.symbol;
@@ -2605,7 +2635,7 @@ function backupPayload(date = new Date()) {
       symbol: asset.symbol,
       name: asset.originalName || asset.name || asset.symbol,
       type: asset.type,
-      currency: asset.currency || null,
+      currency: asset.currency || (asset.type === "crypto" ? "USD" : (String(asset.type).startsWith("br-") ? "BRL" : "USD")),
       tv: (asset.type === "crypto" ? cryptoTv(asset) : (asset.tv || null))?.toUpperCase() || null,
       coinId: asset.coinId || null,
       exchange: resolveExchange(asset),
@@ -2614,14 +2644,22 @@ function backupPayload(date = new Date()) {
       grade: asset.grade == null ? null : String(asset.grade),
     };
   });
-  return {
+  const payload = lowercaseBackupValue({
     version: 1,
     createdAt: (state.list && state.list.createdAt) || date.toISOString(),
     backedUpAt: date.toISOString(),
     currency: currentCurrency(),
     allocation: canonicalAllocation(currentAllocation()),
     assets,
-  };
+  });
+  const cachedAssets = state.list ? state.list.assets : [];
+  payload.assets.forEach((backupAsset, index) => {
+    const cached = cachedAssets[index];
+    if (!cached) return;
+    backupAsset.name = cached.originalName || cached.name || cached.symbol;
+    backupAsset.normalizedname = cached.normalizedName || displayName(cached) || cached.symbol;
+  });
+  return payload;
 }
 
 function backupFileName(date) {
@@ -2633,14 +2671,16 @@ function validBackupAsset(asset) {
   if (!asset || typeof asset.symbol !== "string" || !asset.symbol.trim() || !TYPE_LABEL[asset.type]) return false;
   if (typeof asset.exchange !== "string" || !asset.exchange.trim()) return false;
   if (typeof asset.tv !== "string" || !asset.tv.trim()) return false;
-  if (asset.type === "crypto" && (!asset.tv.startsWith("CRYPTO:") || !asset.tv.slice(7).trim())) return false;
+  if (asset.type === "crypto" && (!asset.tv.toUpperCase().startsWith("CRYPTO:") || !asset.tv.slice(7).trim())) return false;
   if (typeof asset.name !== "string" || !asset.name.trim()) return false;
   if (typeof asset.normalizedName !== "string" || !asset.normalizedName.trim()) return false;
-  if (!Object.prototype.hasOwnProperty.call(asset, "currency") || (asset.currency !== null && !CURRENCIES.includes(asset.currency))) return false;
-  if (!Object.prototype.hasOwnProperty.call(asset, "coinId") || (asset.coinId !== null && typeof asset.coinId !== "string")) return false;
-  if (asset.type === "crypto" && (typeof asset.coinId !== "string" || !asset.coinId.trim())) return false;
-  if (!Object.prototype.hasOwnProperty.call(asset, "amount") || (asset.amount !== null && typeof asset.amount !== "string")) return false;
-  if (!Object.prototype.hasOwnProperty.call(asset, "grade") || (asset.grade !== null && typeof asset.grade !== "string")) return false;
+  if (!CURRENCIES.includes(asset.currency)) return false;
+  if (!Object.prototype.hasOwnProperty.call(asset, "coinId")) return false;
+  if (asset.type === "crypto") {
+    if (typeof asset.coinId !== "string" || !asset.coinId.trim()) return false;
+  } else if (asset.coinId != null && typeof asset.coinId !== "string") return false;
+  if (asset.amount !== null && typeof asset.amount !== "string") return false;
+  if (asset.grade !== null && typeof asset.grade !== "string") return false;
   return true;
 }
 
@@ -2664,24 +2704,32 @@ async function exportBackup() {
 
 function portfolioFromBackup(data) {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  if (typeof data.version === "boolean" || data.version == null || data.version === "" || Number(data.version) !== 1) return null;
-  if (typeof data.createdAt !== "string" || !data.createdAt.trim() || Number.isNaN(new Date(data.createdAt).getTime())) return null;
-  if (typeof data.backedUpAt !== "string" || !data.backedUpAt.trim() || Number.isNaN(new Date(data.backedUpAt).getTime())) return null;
-  if (!CURRENCIES.includes(data.currency)) return null;
-  if (data.allocation != null) {
-    if (typeof data.allocation !== "object" || Array.isArray(data.allocation)) return null;
-    if (!ALLOCATION_IDS.every((id) => Object.prototype.hasOwnProperty.call(data.allocation, id) && Number.isFinite(Number(data.allocation[id])))) return null;
+  const version = backupField(data, "version");
+  const createdAt = backupField(data, "createdAt");
+  const backedUpAt = backupField(data, "backedUpAt");
+  const rawCurrency = backupField(data, "currency");
+  const currency = typeof rawCurrency === "string" ? rawCurrency.toUpperCase() : rawCurrency;
+  const allocation = backupField(data, "allocation");
+  const rawAssets = backupField(data, "assets");
+  const validDate = (value) => typeof value === "string" && value.trim() && !Number.isNaN(new Date(value.toUpperCase()).getTime());
+  if (typeof version === "boolean" || version == null || version === "" || Number(version) !== 1) return null;
+  if (!validDate(createdAt) || !validDate(backedUpAt)) return null;
+  if (!CURRENCIES.includes(currency)) return null;
+  if (allocation !== undefined) {
+    if (!allocation || typeof allocation !== "object" || Array.isArray(allocation)) return null;
+    if (!ALLOCATION_IDS.every((id) => Object.prototype.hasOwnProperty.call(allocation, id) && Number.isFinite(Number(allocation[id])))) return null;
   }
-  if (!Array.isArray(data.assets)) return null;
-  const backupAssets = data.assets;
+  if (!Array.isArray(rawAssets)) return null;
+  if (rawAssets.some((asset) => !asset || typeof asset !== "object" || Array.isArray(asset)
+    || (!Object.prototype.hasOwnProperty.call(asset, "coinId") && !Object.prototype.hasOwnProperty.call(asset, "coinid")))) return null;
+  const backupAssets = rawAssets.map(normalizeBackupAssetShape);
   if (backupAssets.some((asset) => !validBackupAsset(asset))) return null;
-  const currency = data.currency;
   const assets = backupAssets.map((asset) => normalizeAsset(asset, true));
   return {
     version: 1,
-    createdAt: data.createdAt,
+    createdAt: createdAt.toUpperCase(),
     currency,
-    allocation: canonicalAllocation(data.allocation),
+    allocation: canonicalAllocation(allocation),
     assets,
   };
 }
