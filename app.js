@@ -583,13 +583,14 @@ function assetScore(asset) {
 
 function marketValue(asset) {
   const priced = pricedPosition(asset);
-  if (priced.status !== "ready" || !Number.isFinite(priced.value) || priced.value <= 0) return 0;
+  if (priced.status !== "ready" || !Number.isFinite(priced.value) || priced.value < 0) return null;
   return priced.value;
 }
 
 function priorityForHoldings(holdings, targets) {
   const rows = holdings.map((row) => {
-    const value = Number(row.value);
+    const hasPrice = row.value != null && Number.isFinite(Number(row.value)) && Number(row.value) >= 0;
+    const value = hasPrice ? Number(row.value) : null;
     let score = null;
     if (row.score != null && row.score !== "") {
       const number = Number(row.score);
@@ -599,12 +600,13 @@ function priorityForHoldings(holdings, targets) {
       id: row.id,
       classId: row.classId || null,
       score,
-      value: Number.isFinite(value) && value > 0 ? value : 0,
+      value,
     };
   });
-  const portfolioValue = rows.reduce((sum, row) => sum + row.value, 0);
+  const pricedRows = rows.filter((row) => row.value != null);
+  const portfolioValue = pricedRows.reduce((sum, row) => sum + row.value, 0);
   const grouped = new Map();
-  rows.forEach((row) => {
+  pricedRows.forEach((row) => {
     if (!row.classId) return;
     if (!grouped.has(row.classId)) grouped.set(row.classId, []);
     grouped.get(row.classId).push(row);
@@ -630,7 +632,7 @@ function priorityForHoldings(holdings, targets) {
       byId.set(row.id, { priority, classRatio, assetRatio });
     });
   });
-  return rows.map((row) => byId.get(row.id) || null);
+  return rows.map((row) => row.value == null ? null : (byId.get(row.id) || null));
 }
 
 function formatDeficit(priority) {
@@ -671,7 +673,7 @@ function paintDeficit(asset, entry, best) {
   box.classList.remove("is-top", "is-under", "is-over", "is-met", "is-empty");
   if (!entry || !Number.isFinite(entry.priority)) {
     box.classList.add("is-empty");
-    indexEl.textContent = "—";
+    indexEl.textContent = "---";
     box.title = t("deficitEmpty");
     box.setAttribute("aria-label", t("deficitNone", { symbol: asset.symbol }));
     return;
@@ -1289,7 +1291,7 @@ function assetRow(asset) {
   remove.addEventListener("click", () => removeAsset(asset));
   const priority = el("div", "priority is-empty");
   priority.setAttribute("data-priority-for", assetKey(asset));
-  priority.append(el("p", "priority__index", "—"));
+  priority.append(el("p", "priority__index", "---"));
   actions.append(amountField, grade, priority, remove);
   const holding = el("div", "holding");
   const position = el("p", "position", view.position);
