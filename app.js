@@ -2739,6 +2739,8 @@ function portfolioFromBackup(data) {
 function applyBackup(data) {
   const next = portfolioFromBackup(data);
   if (!next) return false;
+  const cachedQuotes = new Map(state.quotes);
+  const cachedFx = readFx(state.fx);
   refreshController?.abort();
   refreshSeq += 1;
   for (const key of nameLookupSeq.keys()) {
@@ -2750,15 +2752,16 @@ function applyBackup(data) {
   nameInflight.clear();
   nameRefresh.clear();
   state.quotes.clear();
-  state.fx = { USD: 1 };
+  state.fx = cachedFx;
   state.updatedAt = null;
   try {
-    localStorage.removeItem(QUOTES_KEY);
     localStorage.removeItem(STORAGE_KEY);
   } catch {
     state.storageError = true;
   }
   state.list = next;
+  const nextAssetKeys = new Set(next.assets.map(assetKey));
+  state.quotes = new Map([...cachedQuotes].filter(([key]) => nextAssetKeys.has(key)));
   state.draftCurrency = next.currency;
   state.draftAllocation = canonicalAllocation(next.allocation);
   state.brokenCache = false;
@@ -2767,6 +2770,7 @@ function applyBackup(data) {
     ? data.language
     : DEFAULT_LANG;
   save();
+  saveQuotes();
   applyValueVisibility();
   setLanguage(nextLang);
   render();
