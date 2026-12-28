@@ -466,7 +466,7 @@ body.settings-open #app { overflow: hidden; }
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
-.settings-menu__flag--en {
+.settings-menu__flag--en-us {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 13'%3E%3Crect fill='%23B22234' width='19' height='13'/%3E%3Cpath d='M0 1h19M0 3h19M0 5h19M0 7h19M0 9h19M0 11h19' stroke='%23fff' stroke-width='1'/%3E%3Crect fill='%233C3B6E' width='8' height='7'/%3E%3C/svg%3E");
 }
 
@@ -696,7 +696,7 @@ body.settings-open #app { overflow: hidden; }
   color: var(--blue);
 }
 
-.lang-menu__option--en .lang-menu__flag {
+.lang-menu__option--en-us .lang-menu__flag {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 13'%3E%3Crect fill='%23B22234' width='19' height='13'/%3E%3Cpath d='M0 1h19M0 3h19M0 5h19M0 7h19M0 9h19M0 11h19' stroke='%23fff' stroke-width='1'/%3E%3Crect fill='%233C3B6E' width='8' height='7'/%3E%3C/svg%3E");
 }
 

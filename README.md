@@ -13,7 +13,7 @@ Settings holds four choices:
 - Language is English or Brazilian Portuguese. English is the default until a choice is saved.
 - Currency is BRL, USD, or BTC. Prices are converted into that currency.
 - Allocation is the target share of each class. The seven class targets together cannot pass 100%.
-- Backup exports or imports the currency, the class targets, and each holding's amount and grade.
+- Backup exports or imports the currency, the class targets, the language (`language`, `"en-us"` or `"pt-br"`), whether values are hidden (`valueshidden`, `true` or `false`), and each holding's amount and grade. Both `language` and `valueshidden` are required on import.
 
 The page asks for prices when you search, then about every 15 seconds while the list is on screen. It pauses when the tab is hidden. The list stays in the browser.
 

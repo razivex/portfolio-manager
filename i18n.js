@@ -1,9 +1,9 @@
 const LANG_STORAGE_KEY = "portfolio-manager:language";
-const DEFAULT_LANG = "en";
-const SUPPORTED_LANGS = ["en", "pt-BR"];
+const DEFAULT_LANG = "en-us";
+const SUPPORTED_LANGS = ["en-us", "pt-BR"];
 
 const translations = {
-  en: {
+  "en-us": {
     pageTitle: "Portfolio",
     appName: "Portfolio",
     viewLabel: "View",

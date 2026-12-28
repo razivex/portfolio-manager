@@ -2630,6 +2630,16 @@ function normalizeBackupAssetShape(asset) {
   };
 }
 
+function backupLanguageValue(lang) {
+  return String(lang || "").toLowerCase();
+}
+
+function backupLanguage(value) {
+  if (typeof value !== "string") return null;
+  const normalized = value.toLowerCase();
+  return SUPPORTED_LANGS.find((lang) => lang.toLowerCase() === normalized) || null;
+}
+
 function backupPayload(date = new Date()) {
   const assets = (state.list ? state.list.assets : []).map((asset) => {
     const displayed = asset.normalizedName || displayName(asset) || asset.symbol;
@@ -2651,6 +2661,8 @@ function backupPayload(date = new Date()) {
     createdAt: (state.list && state.list.createdAt) || date.toISOString(),
     backedUpAt: date.toISOString(),
     currency: currentCurrency(),
+    language: backupLanguageValue(getCurrentLang()),
+    valuesHidden: state.valuesHidden,
     allocation: canonicalAllocation(currentAllocation()),
     assets,
   });
@@ -2712,6 +2724,8 @@ function portfolioFromBackup(data) {
   const rawCurrency = backupField(data, "currency");
   const currency = typeof rawCurrency === "string" ? rawCurrency.toUpperCase() : rawCurrency;
   const allocation = backupField(data, "allocation");
+  const language = backupLanguage(backupField(data, "language"));
+  const valuesHidden = backupField(data, "valuesHidden");
   const rawAssets = backupField(data, "assets");
   const validDate = (value) => typeof value === "string" && value.trim() && !Number.isNaN(new Date(value.toUpperCase()).getTime());
   if (typeof version === "boolean" || version == null || version === "" || Number(version) !== 1) return null;
@@ -2721,6 +2735,7 @@ function portfolioFromBackup(data) {
     if (!allocation || typeof allocation !== "object" || Array.isArray(allocation)) return null;
     if (!ALLOCATION_IDS.every((id) => Object.prototype.hasOwnProperty.call(allocation, id) && Number.isFinite(Number(allocation[id])))) return null;
   }
+  if (!language || typeof valuesHidden !== "boolean") return null;
   if (!Array.isArray(rawAssets)) return null;
   if (rawAssets.some((asset) => !asset || typeof asset !== "object" || Array.isArray(asset)
     || (!Object.prototype.hasOwnProperty.call(asset, "coinId") && !Object.prototype.hasOwnProperty.call(asset, "coinid")))) return null;
@@ -2765,10 +2780,8 @@ function applyBackup(data) {
   state.draftCurrency = next.currency;
   state.draftAllocation = canonicalAllocation(next.allocation);
   state.brokenCache = false;
-  state.valuesHidden = typeof data.valuesHidden === "boolean" ? data.valuesHidden : false;
-  const nextLang = typeof data.language === "string" && SUPPORTED_LANGS.includes(data.language)
-    ? data.language
-    : DEFAULT_LANG;
+  state.valuesHidden = backupField(data, "valuesHidden");
+  const nextLang = backupLanguage(backupField(data, "language"));
   save();
   saveQuotes();
   applyValueVisibility();
