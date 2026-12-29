@@ -1184,6 +1184,9 @@ function cleanShortName(raw, type) {
   });
   text = text.replace(/\s+/g, " ").trim();
   text = text.replace(/^[\s,\-/–—]+|[\s,\-/–—]+$/g, "").trim();
+  while (/(?:^|\s)(?:&|and)$/i.test(text)) {
+    text = text.replace(/(?:^|\s)(?:&|and)$/i, "").replace(/[\s,\-/–—]+$/g, "").trim();
+  }
   return text || original;
 }
 
