@@ -284,28 +284,18 @@ function cryptoTv(asset) {
   return ticker ? `CRYPTO:${ticker}` : null;
 }
 
-function normalizeAsset(asset, preserveNormalizedName = false) {
+function normalizeAsset(asset) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
   const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim()
-    ? (preserveNormalizedName ? asset.normalizedName : cleanOfficialName(asset.normalizedName))
+    ? asset.normalizedName.trim()
     : null;
-  const isBr = String(asset.type || "").startsWith("br-");
-  const normalizedName = preserveNormalizedName
-    ? savedNormalizedName
-    : (savedNormalizedName && typeof asset.name === "string"
-      ? (isBr ? formatOfficialName(shortName(asset.name)) : shortName(asset.name))
-    : (typeof asset.name === "string" && asset.name.includes("&")
-      ? formatOfficialName(shortName(asset.name))
-      : savedNormalizedName));
-  const rawName = asset.name || normalizedName || symbol;
-  const name = normalizedName ? rawName : (formatOfficialName(rawName) || rawName);
-  const originalName = typeof asset.originalName === "string"
+  const originalName = typeof asset.originalName === "string" && asset.originalName.trim()
     ? asset.originalName
-    : (typeof asset.name === "string" ? asset.name : null);
+    : (typeof asset.name === "string" && asset.name.trim() ? asset.name : symbol);
   const next = {
     symbol,
-    name,
+    name: originalName,
     originalName,
     type: asset.type,
     currency: asset.currency || null,
@@ -314,9 +304,7 @@ function normalizeAsset(asset, preserveNormalizedName = false) {
     amount: canonicalAmount(asset.amount),
     grade: canonicalGrade(asset.grade),
     exchange: resolveExchange(asset),
-    normalizedName: normalizedName || (asset.type === "crypto" && !isTickerName(symbol, name)
-      ? (formatOfficialName(shortName(name)) || name)
-      : null),
+    normalizedName: savedNormalizedName,
   };
   if (next.type === "crypto") {
     next.coinId = next.coinId || KNOWN_COINS[raw] || KNOWN_COINS[symbol] || null;
@@ -348,15 +336,10 @@ function loadList() {
     const savedAllocation = data.allocation;
     const migratedReit = !!(savedAllocation && typeof savedAllocation === "object" && savedAllocation["us-reit"] == null && savedAllocation.reit != null);
     data.allocation = canonicalAllocation(savedAllocation);
-    let namesMigrated = false;
     data.assets = data.assets
       .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-      .map((asset) => {
-        const next = normalizeAsset(asset);
-        if (next.normalizedName !== (asset.normalizedName || null)) namesMigrated = true;
-        return next;
-      });
-    if (!currencyOk || migratedReit || namesMigrated) {
+      .map(normalizeAsset);
+    if (!currencyOk || migratedReit) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch {
@@ -1163,17 +1146,51 @@ function trashIcon() {
   return svg;
 }
 
-function shortName(name) {
-  const words = String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
-  if (!words.length) return "";
-  const last = words.length - 1;
-  words[last] = (words[last].match(/^[\p{L}\p{N}&]+/u) || [""])[0];
-  return words.filter(Boolean).join(" ");
+const SHORT_NAME_FUND_TYPES = ["us-etf", "br-etf", "br-fii"];
+const FUND_NOISE_PATTERNS = [
+  /(?:^|[\s,\-/–—]+)fundo\s+(?:de\s+)?investimento\s+imobili[aá]rio(?=$|[\s,\-/–—])/gi,
+  /(?:^|[\s,\-/–—]+)fundo\s+de\s+[ií]ndice(?=$|[\s,\-/–—])/gi,
+  /(?:^|[\s,\-/–—]+)responsabilidade\s+limitada(?=$|[\s,\-/–—])/gi,
+  /(?:^|[\s,\-/–—]+)etf(?=$|[\s,\-/–—])/gi,
+  /(?:^|[\s,\-/–—]+)fii(?=$|[\s,\-/–—])/gi,
+  /(?:^|[\s,\-/–—]+)cotas?(?=$|[\s,\-/–—])/gi,
+];
+const LEGAL_SUFFIX_PATTERNS = [
+  /(?:^|[\s,]+)s\.a\.?(?=$|[\s,])/gi,
+  /(?:^|[\s,]+)corporation(?=$|[\s,])/gi,
+  /(?:^|[\s,]+)company(?=$|[\s,])/gi,
+  /(?:^|[\s,]+)corp\.?(?=$|[\s,])/gi,
+  /(?:^|[\s,]+)inc\.?(?=$|[\s,])/gi,
+  /(?:^|[\s,]+)ltd\.?(?=$|[\s,])/gi,
+  /(?:^|[\s,]+)plc\.?(?=$|[\s,])/gi,
+];
+
+function cleanShortName(raw, type) {
+  const original = cleanOfficialName(raw);
+  if (!original) return null;
+  let text = original;
+  while (/\([^()]*\)/.test(text)) {
+    text = text.replace(/\([^()]*\)/g, " ");
+  }
+  text = text.replace(/\s+/g, " ").trim();
+  text = text.replace(/^the\s+/i, "");
+  if (SHORT_NAME_FUND_TYPES.includes(type)) {
+    FUND_NOISE_PATTERNS.forEach((pattern) => {
+      text = text.replace(pattern, " ");
+    });
+  }
+  LEGAL_SUFFIX_PATTERNS.forEach((pattern) => {
+    text = text.replace(pattern, " ");
+  });
+  text = text.replace(/\s+/g, " ").trim();
+  text = text.replace(/^[\s,\-/–—]+|[\s,\-/–—]+$/g, "").trim();
+  return text || original;
 }
 
 function displayName(asset) {
-  if (asset && asset.normalizedName) return asset.normalizedName;
-  return formatOfficialName(shortName(asset ? asset.name : "")) || "";
+  if (!asset) return "";
+  if (asset.normalizedName) return asset.normalizedName;
+  return asset.originalName || asset.name || asset.symbol || "";
 }
 
 function moveHoldingField(field, shift) {
@@ -1710,17 +1727,18 @@ function sameAsset(asset, result) {
 function addAsset(result) {
   if (!state.list) return;
   if (state.list.assets.some((asset) => sameAsset(asset, result))) return;
-  const initialName = formatOfficialName(result.name) || result.name;
+  const originalName = result.name || result.symbol;
+  const initialNormalized = cleanShortName(originalName, result.type) || originalName;
   state.list.assets.push({
     symbol: result.symbol,
-    name: initialName,
-    originalName: result.name,
+    name: originalName,
+    originalName,
     type: result.type,
     currency: result.currency || null,
     tv: result.type === "crypto" ? cryptoTv(result) : (result.tv || null),
     coinId: result.coinId || null,
     exchange: resolveExchange(result),
-    normalizedName: result.type === "crypto" ? (formatOfficialName(shortName(initialName)) || initialName) : null,
+    normalizedName: initialNormalized,
     amount: null,
     grade: null,
   });
@@ -1731,7 +1749,9 @@ function addAsset(result) {
   saveQuotes();
   render();
   refreshPrices();
-  resolveOfficialName(result);
+  if (result.type === "br-stock" || (result.type === "br-fii" && (!result.name || isTickerName(result.symbol, result.name)))) {
+    resolveOfficialName(result);
+  }
 }
 
 function removeAsset(asset) {
@@ -1747,9 +1767,7 @@ function removeAsset(asset) {
 }
 
 const BRASIL_API = "https://brasilapi.com.br/api";
-const EDGAR_TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json";
-const FUND_TYPES = ["FII", "SETORIAL", "FIAGRO-FII", "FIAGRO-FIDC", "FIAGRO-FIP", "FIP", "FIA"];
-const nameCatalogs = { stocks: null, funds: new Map(), edgar: null };
+const nameCatalogs = { stocks: null, funds: new Map() };
 const nameInflight = new Map();
 const nameRefresh = new Set();
 const nameLookupSeq = new Map();
@@ -1781,20 +1799,6 @@ function formatOfficialName(value) {
 
 function issuerCode(symbol) {
   return String(symbol || "").toUpperCase().replace(/\d+$/, "");
-}
-
-function tickerForms(symbol) {
-  const raw = String(symbol || "").toUpperCase();
-  return [...new Set([raw, raw.replace(/\./g, "-"), raw.replace(/-/g, ".")])];
-}
-
-function exchangeBucket(value) {
-  const text = String(value || "").toUpperCase();
-  if (text.includes("NASDAQ")) return "NASDAQ";
-  if (text.includes("CBOE") || text.includes("BATS")) return "CBOE";
-  if (text.includes("AMEX") || text.includes("AMERICAN")) return "AMEX";
-  if (text.includes("NYSE")) return "NYSE";
-  return text;
 }
 
 async function readJson(url) {
@@ -1865,80 +1869,24 @@ function fundMatch(map, symbol) {
   return map.get(ticker) || (root !== ticker ? map.get(root) : null) || null;
 }
 
-async function edgarCatalog(force) {
-  if (!force && nameCatalogs.edgar) return nameCatalogs.edgar;
-  return loadCatalogOnce("edgar", force, async () => {
-    try {
-      const payload = await readJson(EDGAR_TICKERS_URL);
-      const fields = Array.isArray(payload.fields) ? payload.fields : [];
-      const nameAt = fields.indexOf("name");
-      const tickerAt = fields.indexOf("ticker");
-      const exchangeAt = fields.indexOf("exchange");
-      const map = new Map();
-      (payload.data || []).forEach((row) => {
-        if (!Array.isArray(row)) return;
-        const ticker = String(row[tickerAt] || "").toUpperCase();
-        const name = cleanOfficialName(row[nameAt]);
-        if (!ticker || !name) return;
-        const entry = { name, exchange: row[exchangeAt] || "" };
-        tickerForms(ticker).forEach((form) => {
-          if (!map.has(form)) map.set(form, []);
-          map.get(form).push(entry);
-        });
-      });
-      nameCatalogs.edgar = map;
-    } catch {
-      if (!nameCatalogs.edgar) return null;
-    }
-    return nameCatalogs.edgar;
-  });
-}
-
-function pickEdgarName(rows, exchange) {
-  if (!rows || !rows.length) return null;
-  const wanted = exchangeBucket(exchange);
-  const same = wanted ? rows.filter((row) => exchangeBucket(row.exchange) === wanted) : [];
-  const listed = rows.filter((row) => exchangeBucket(row.exchange) !== "OTC");
-  const pool = same.length ? same : (listed.length ? listed : rows);
-  return pool[0].name;
-}
-
 async function officialName(asset, force) {
   const type = asset.type;
   const symbol = String(asset.symbol || "").toUpperCase();
-  if (!symbol || type === "crypto") return null;
+  if (!symbol) return null;
   if (type === "br-stock") {
     const map = await stockCatalog(force);
     const entry = map ? map.get(issuerCode(symbol)) : null;
-    return entry ? entry.trading || entry.company || null : null;
+    return entry ? entry.trading || null : null;
   }
   if (type === "br-fii") {
     const map = await fundCatalog("FII", force);
     return fundMatch(map, symbol);
   }
-  if (type === "br-etf") {
-    const stockMap = await stockCatalog(force);
-    const fromStock = stockMap ? stockMap.get(issuerCode(symbol)) : null;
-    if (fromStock) return fromStock.company || fromStock.trading || null;
-    for (const fundType of FUND_TYPES) {
-      const map = await fundCatalog(fundType, force);
-      const name = fundMatch(map, symbol);
-      if (name) return name;
-    }
-    return null;
-  }
-  if (type === "us-stock" || type === "us-reit" || type === "us-etf") {
-    if (asset.exchange && !US_EXCHANGES.includes(asset.exchange)) return null;
-    const map = await edgarCatalog(force);
-    if (!map) return null;
-    const rows = tickerForms(symbol).flatMap((form) => map.get(form) || []);
-    return pickEdgarName(rows, asset.exchange);
-  }
   return null;
 }
 
 function paintStoredName(asset) {
-  const fullName = String(asset.name || "");
+  const fullName = String(asset.originalName || asset.name || "");
   const visibleName = displayName(asset);
   if (state.view === "dashboard") {
     renderDashboard();
@@ -1952,103 +1900,18 @@ function paintStoredName(asset) {
   else name.removeAttribute("title");
 }
 
-function needsOfficialName(asset) {
-  if (!asset || asset.type === "crypto") return false;
-  return !asset.normalizedName;
-}
-
-function fillMissingNames() {
-  if (!state.list) return;
-  const pending = [];
-  state.list.assets.forEach((asset) => {
-    if (!asset.originalName || !asset.currency || (asset.type === "crypto" && !asset.coinId)) {
-      pending.push(resolveOriginalName(asset));
-    }
-    if (needsOfficialName(asset)) pending.push(resolveOfficialName(asset));
-  });
-  return Promise.allSettled(pending);
-}
-
-async function resolveOriginalName(asset) {
-  const key = assetKey(asset);
-  try {
-    let match = null;
-    if (asset.tv && asset.type !== "crypto") {
-      const market = String(asset.type).startsWith("br-") ? "brazil" : "america";
-      try {
-        const rows = await scan(market, {
-          symbols: { tickers: [asset.tv], query: { types: [] } },
-          columns: COLUMNS,
-        });
-        match = rows.map(mapRow).map(classifyListed).find((result) => result && assetKey(result) === key && result.tv === asset.tv) || null;
-      } catch {
-        // Fall back to the same search used by the add-asset picker.
-      }
-    }
-    if (!match) {
-      const results = await searchMarkets(asset.symbol);
-      match = results.find((result) => assetKey(result) === key && (!asset.tv || !result.tv || result.tv === asset.tv));
-    }
-    if (!match || !state.list) return;
-    const stored = state.list.assets.find((item) => assetKey(item) === key);
-    if (!stored) return;
-    let dirty = false;
-    if (!stored.originalName && match.name) {
-      stored.originalName = match.name;
-      dirty = true;
-    }
-    if (!stored.currency && match.currency) {
-      stored.currency = match.currency;
-      dirty = true;
-    }
-    if (!stored.coinId && match.coinId) {
-      stored.coinId = match.coinId;
-      if (stored.type === "crypto") stored.tv = cryptoTv(stored);
-      dirty = true;
-    }
-    if (!stored.tv && match.tv) {
-      stored.tv = match.tv;
-      dirty = true;
-    }
-    if (!stored.exchange && match.exchange) {
-      stored.exchange = match.exchange;
-      dirty = true;
-    }
-    if (!stored.normalizedName) {
-      const short = shortName(match.name) || match.name;
-      stored.normalizedName = String(stored.type).startsWith("br-") || stored.type === "crypto"
-        ? (formatOfficialName(short) || short)
-        : short;
-      dirty = true;
-    }
-    if (dirty) {
-      save();
-      paintStoredName(stored);
-    }
-  } catch {
-    // Keep the name missing so a later refresh can retry.
-  }
-}
-
 function resolveOfficialName(asset) {
   const key = assetKey(asset);
   const seq = (nameLookupSeq.get(key) || 0) + 1;
   nameLookupSeq.set(key, seq);
   const force = nameRefresh.delete(key) || false;
   return officialName(asset, force).then((name) => {
-    if (nameLookupSeq.get(key) !== seq || !state.list) return;
+    if (!name || nameLookupSeq.get(key) !== seq || !state.list) return;
     const stored = state.list.assets.find((item) => assetKey(item) === key);
     if (!stored) return;
-    const isBr = String(stored.type).startsWith("br-");
-    const fromApi = isBr ? formatOfficialName(name) : cleanOfficialName(name);
-    const savedFallback = isTickerName(stored.symbol, stored.name)
-      ? null
-      : (formatOfficialName(stored.name) || cleanOfficialName(stored.name));
-    const full = fromApi || savedFallback;
-    if (!full) return;
-    const normalized = fromApi ? (shortName(full) || full) : (formatOfficialName(shortName(full)) || full);
-    if (stored.name === full && stored.normalizedName === normalized) return;
-    stored.name = full;
+    const formatted = formatOfficialName(name);
+    const normalized = cleanShortName(formatted, stored.type);
+    if (!normalized || stored.normalizedName === normalized) return;
     stored.normalizedName = normalized;
     save();
     paintStoredName(stored);
@@ -2698,8 +2561,7 @@ function validBackupAsset(asset) {
   return true;
 }
 
-async function exportBackup() {
-  await fillMissingNames();
+function exportBackup() {
   const date = new Date();
   const payload = backupPayload(date);
   const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
@@ -2741,7 +2603,7 @@ function portfolioFromBackup(data) {
     || (!Object.prototype.hasOwnProperty.call(asset, "coinId") && !Object.prototype.hasOwnProperty.call(asset, "coinid")))) return null;
   const backupAssets = rawAssets.map(normalizeBackupAssetShape);
   if (backupAssets.some((asset) => !validBackupAsset(asset))) return null;
-  const assets = backupAssets.map((asset) => normalizeAsset(asset, true));
+  const assets = backupAssets.map(normalizeAsset);
   return {
     version: 1,
     createdAt: createdAt.toUpperCase(),
@@ -2763,7 +2625,6 @@ function applyBackup(data) {
   }
   nameCatalogs.stocks = null;
   nameCatalogs.funds.clear();
-  nameCatalogs.edgar = null;
   nameInflight.clear();
   nameRefresh.clear();
   state.quotes.clear();
@@ -2788,7 +2649,6 @@ function applyBackup(data) {
   setLanguage(nextLang);
   render();
   syncAllocation();
-  fillMissingNames();
   if (pollTimer) refreshPrices();
   else ensurePolling();
   return true;
@@ -2993,7 +2853,6 @@ loadQuotes();
 syncCurrency();
 syncAllocation();
 render();
-fillMissingNames();
 if (state.list) ensurePolling();
 onLanguageChange(() => {
   refreshAllocationLabels();
