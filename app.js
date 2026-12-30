@@ -288,7 +288,7 @@ function normalizeAsset(asset) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
   const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim()
-    ? cleanShortName(asset.normalizedName, asset.type)
+    ? asset.normalizedName
     : null;
   const originalName = typeof asset.originalName === "string" && asset.originalName.trim()
     ? asset.originalName
@@ -336,16 +336,10 @@ function loadList() {
     const savedAllocation = data.allocation;
     const migratedReit = !!(savedAllocation && typeof savedAllocation === "object" && savedAllocation["us-reit"] == null && savedAllocation.reit != null);
     data.allocation = canonicalAllocation(savedAllocation);
-    let namesCleaned = false;
     data.assets = data.assets
       .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-      .map((asset) => {
-        const before = typeof asset.normalizedName === "string" ? asset.normalizedName.trim() : "";
-        const next = normalizeAsset(asset);
-        if (before && next.normalizedName !== before) namesCleaned = true;
-        return next;
-      });
-    if (!currencyOk || migratedReit || namesCleaned) {
+      .map((asset) => normalizeAsset(asset));
+    if (!currencyOk || migratedReit) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch {
@@ -1154,7 +1148,7 @@ function trashIcon() {
 
 const SHORT_NAME_FUND_TYPES = ["us-etf", "br-etf", "br-fii"];
 const FUND_DROP_WORDS = new Set([
-  "fundo", "fund", "indice", "responsabilidade", "limitada",
+  "fundo", "fund", "responsabilidade", "limitada",
   "etf", "fii", "cota", "cotas",
 ]);
 const FUND_DROP_PHRASES = [
@@ -1163,14 +1157,16 @@ const FUND_DROP_PHRASES = [
   ["fundo", "de", "indice"],
   ["responsabilidade", "limitada"],
 ];
-const LEGAL_DROP_WORDS = new Set(["sa", "corporation", "company", "corp", "inc", "ltd", "plc"]);
+const LEGAL_DROP_WORDS = new Set(["sa", "corporation", "company", "corp", "inc", "ltd", "plc", "co"]);
+const OFFICIAL_ACRONYMS = new Set(["weg", "btg"]);
 
 function nameTokens(value) {
   const tokens = [];
   let raw = "";
   let fold = "";
   const push = () => {
-    if (fold) tokens.push({ raw: raw.trim(), fold });
+    const trimmed = raw.trim();
+    if (trimmed) tokens.push({ raw: trimmed, fold });
     raw = "";
     fold = "";
   };
@@ -1209,6 +1205,10 @@ function dropNameTokens(tokens, words, phrases) {
   return tokens.filter((_, index) => !drop[index]);
 }
 
+function trimNameEdges(value) {
+  return String(value || "").replace(/^[\s,./–—-]+|[\s,./–—-]+$/g, "").trim();
+}
+
 function cleanShortName(raw, type) {
   const original = cleanOfficialName(raw);
   if (!original) return null;
@@ -1218,8 +1218,10 @@ function cleanShortName(raw, type) {
   if (tokens.length && tokens[0].fold === "the") tokens = tokens.slice(1);
   if (SHORT_NAME_FUND_TYPES.includes(type)) tokens = dropNameTokens(tokens, FUND_DROP_WORDS, FUND_DROP_PHRASES);
   tokens = dropNameTokens(tokens, LEGAL_DROP_WORDS, []);
-  while (tokens.length && tokens[tokens.length - 1].fold === "and") tokens.pop();
-  const cleaned = tokens.map((token) => token.raw).join(" ").replace(/^[\s,\-/–—]+|[\s,\-/–—]+$/g, "").trim();
+  let cleaned = trimNameEdges(tokens.map((token) => token.raw).join(" "));
+  while (/(?:^|\s)(?:&|and|de|da|do)$/i.test(cleaned)) {
+    cleaned = trimNameEdges(cleaned.replace(/(?:^|\s)(?:&|and|de|da|do)$/i, ""));
+  }
   return cleaned || original;
 }
 
@@ -1261,10 +1263,7 @@ function assetRow(asset) {
   const identity = el("div", "identity");
   identity.append(typeBadge(asset.type));
   const who = el("div", "who");
-  const fullName = String(asset.name || "");
-  const visibleName = displayName(asset);
-  const name = el("p", "name", visibleName);
-  if (visibleName !== fullName.trim()) name.title = fullName;
+  const name = el("p", "name", displayName(asset));
   who.append(name, el("p", "symbol", asset.symbol));
   identity.append(who);
   const quote = el("div", "quote");
@@ -1822,14 +1821,81 @@ function cleanOfficialName(value) {
   return text || null;
 }
 
-function formatOfficialName(value) {
+function nameLetterFold(word) {
+  let fold = "";
+  for (const ch of String(word || "")) {
+    const base = ch.normalize("NFD").replace(/\p{M}/gu, "");
+    if (/[\p{L}\p{N}]/u.test(base)) fold += base.toLocaleLowerCase("pt-BR");
+  }
+  return fold;
+}
+
+function wordHasLower(word) {
+  for (const ch of String(word || "")) {
+    const base = ch.normalize("NFD").replace(/\p{M}/gu, "");
+    if (!/\p{L}/u.test(base)) continue;
+    if (base !== base.toLocaleUpperCase("pt-BR")) return true;
+  }
+  return false;
+}
+
+function titleCaseWord(word) {
+  const chars = Array.from(word);
+  if (!chars.length) return word;
+  const first = chars[0].toLocaleUpperCase("pt-BR");
+  const rest = chars.slice(1).join("").toLocaleLowerCase("pt-BR");
+  return (first + rest).replace(/&([\p{L}])/gu, (_, letter) => `&${letter.toLocaleUpperCase("pt-BR")}`);
+}
+
+function upperLetters(word) {
+  return Array.from(word).map((ch) => {
+    const base = ch.normalize("NFD").replace(/\p{M}/gu, "");
+    return /[\p{L}\p{N}]/u.test(base) ? ch.toLocaleUpperCase("pt-BR") : ch;
+  }).join("");
+}
+
+function applyHintCase(word, hint) {
+  const hintLetters = Array.from(hint).filter((ch) => /[\p{L}\p{N}]/u.test(ch.normalize("NFD").replace(/\p{M}/gu, "")));
+  let count = 0;
+  for (const ch of word) {
+    if (/[\p{L}\p{N}]/u.test(ch.normalize("NFD").replace(/\p{M}/gu, ""))) count += 1;
+  }
+  if (!count || count !== hintLetters.length) return null;
+  let index = 0;
+  return Array.from(word).map((ch) => {
+    const base = ch.normalize("NFD").replace(/\p{M}/gu, "");
+    if (!/[\p{L}\p{N}]/u.test(base)) return ch;
+    const source = hintLetters[index];
+    index += 1;
+    return source === source.toLocaleLowerCase("pt-BR") && source !== source.toLocaleUpperCase("pt-BR")
+      ? ch.toLocaleLowerCase("pt-BR")
+      : ch.toLocaleUpperCase("pt-BR");
+  }).join("");
+}
+
+function hintCaseByFold(hint) {
+  const map = new Map();
+  nameTokens(hint).forEach((token) => {
+    if (!token.fold || map.has(token.fold) || !wordHasLower(token.raw)) return;
+    map.set(token.fold, token.raw);
+  });
+  return map;
+}
+
+function formatOfficialName(value, hint) {
   const text = cleanOfficialName(value);
   if (!text) return null;
+  const hints = hintCaseByFold(hint);
   return text.split(" ").map((word) => {
-    const chars = Array.from(word);
-    const first = chars[0].toLocaleUpperCase("pt-BR");
-    const rest = chars.slice(1).join("").toLocaleLowerCase("pt-BR");
-    return (first + rest).replace(/&([\p{L}])/gu, (_, letter) => `&${letter.toLocaleUpperCase("pt-BR")}`);
+    const fold = nameLetterFold(word);
+    if (!fold) return word;
+    if (OFFICIAL_ACRONYMS.has(fold)) return upperLetters(word);
+    const hinted = hints.get(fold);
+    if (hinted) {
+      const applied = applyHintCase(word, hinted);
+      if (applied) return applied;
+    }
+    return titleCaseWord(word);
   }).join(" ");
 }
 
@@ -1922,8 +1988,6 @@ async function officialName(asset, force) {
 }
 
 function paintStoredName(asset) {
-  const fullName = String(asset.originalName || asset.name || "");
-  const visibleName = displayName(asset);
   if (state.view === "dashboard") {
     renderDashboard();
     return;
@@ -1931,9 +1995,8 @@ function paintStoredName(asset) {
   const key = window.CSS && CSS.escape ? CSS.escape(assetKey(asset)) : assetKey(asset);
   const name = document.querySelector(`.asset[data-asset-key="${key}"] .name`);
   if (!name) return;
-  name.textContent = visibleName;
-  if (visibleName !== fullName.trim()) name.title = fullName;
-  else name.removeAttribute("title");
+  name.textContent = displayName(asset);
+  name.removeAttribute("title");
 }
 
 function resolveOfficialName(asset) {
@@ -1945,7 +2008,7 @@ function resolveOfficialName(asset) {
     if (!name || nameLookupSeq.get(key) !== seq || !state.list) return;
     const stored = state.list.assets.find((item) => assetKey(item) === key);
     if (!stored) return;
-    const formatted = formatOfficialName(name);
+    const formatted = formatOfficialName(name, stored.originalName || stored.name);
     const normalized = cleanShortName(formatted, stored.type);
     if (!normalized || stored.normalizedName === normalized) return;
     stored.normalizedName = normalized;
