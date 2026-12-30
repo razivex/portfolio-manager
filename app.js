@@ -288,7 +288,7 @@ function normalizeAsset(asset) {
   const raw = String(asset.symbol || "").toUpperCase();
   const symbol = raw.replace(/\.SA$/, "").split("-")[0];
   const savedNormalizedName = typeof asset.normalizedName === "string" && asset.normalizedName.trim()
-    ? asset.normalizedName.trim()
+    ? cleanShortName(asset.normalizedName, asset.type)
     : null;
   const originalName = typeof asset.originalName === "string" && asset.originalName.trim()
     ? asset.originalName
@@ -336,10 +336,16 @@ function loadList() {
     const savedAllocation = data.allocation;
     const migratedReit = !!(savedAllocation && typeof savedAllocation === "object" && savedAllocation["us-reit"] == null && savedAllocation.reit != null);
     data.allocation = canonicalAllocation(savedAllocation);
+    let namesCleaned = false;
     data.assets = data.assets
       .filter((asset) => asset && asset.symbol && TYPE_LABEL[asset.type])
-      .map(normalizeAsset);
-    if (!currencyOk || migratedReit) {
+      .map((asset) => {
+        const before = typeof asset.normalizedName === "string" ? asset.normalizedName.trim() : "";
+        const next = normalizeAsset(asset);
+        if (before && next.normalizedName !== before) namesCleaned = true;
+        return next;
+      });
+    if (!currencyOk || migratedReit || namesCleaned) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch {
@@ -1147,47 +1153,74 @@ function trashIcon() {
 }
 
 const SHORT_NAME_FUND_TYPES = ["us-etf", "br-etf", "br-fii"];
-const FUND_NOISE_PATTERNS = [
-  /(?:^|[\s,\-/–—]+)fundo\s+(?:de\s+)?investimento\s+imobili[aá]rio(?=$|[\s,\-/–—])/gi,
-  /(?:^|[\s,\-/–—]+)fundo\s+de\s+[ií]ndice(?=$|[\s,\-/–—])/gi,
-  /(?:^|[\s,\-/–—]+)responsabilidade\s+limitada(?=$|[\s,\-/–—])/gi,
-  /(?:^|[\s,\-/–—]+)etf(?=$|[\s,\-/–—])/gi,
-  /(?:^|[\s,\-/–—]+)fii(?=$|[\s,\-/–—])/gi,
-  /(?:^|[\s,\-/–—]+)cotas?(?=$|[\s,\-/–—])/gi,
+const FUND_DROP_WORDS = new Set([
+  "fundo", "fund", "indice", "responsabilidade", "limitada",
+  "etf", "fii", "cota", "cotas",
+]);
+const FUND_DROP_PHRASES = [
+  ["fundo", "de", "investimento", "imobiliario"],
+  ["fundo", "investimento", "imobiliario"],
+  ["fundo", "de", "indice"],
+  ["responsabilidade", "limitada"],
 ];
-const LEGAL_SUFFIX_PATTERNS = [
-  /(?:^|[\s,]+)s\.a\.?(?=$|[\s,])/gi,
-  /(?:^|[\s,]+)corporation(?=$|[\s,])/gi,
-  /(?:^|[\s,]+)company(?=$|[\s,])/gi,
-  /(?:^|[\s,]+)corp\.?(?=$|[\s,])/gi,
-  /(?:^|[\s,]+)inc\.?(?=$|[\s,])/gi,
-  /(?:^|[\s,]+)ltd\.?(?=$|[\s,])/gi,
-  /(?:^|[\s,]+)plc\.?(?=$|[\s,])/gi,
-];
+const LEGAL_DROP_WORDS = new Set(["sa", "corporation", "company", "corp", "inc", "ltd", "plc"]);
+
+function nameTokens(value) {
+  const tokens = [];
+  let raw = "";
+  let fold = "";
+  const push = () => {
+    if (fold) tokens.push({ raw: raw.trim(), fold });
+    raw = "";
+    fold = "";
+  };
+  for (const ch of String(value || "")) {
+    if (/\s/u.test(ch)) {
+      push();
+      continue;
+    }
+    raw += ch;
+    const base = ch.normalize("NFD").replace(/\p{M}/gu, "");
+    if (/[\p{L}\p{N}]/u.test(base)) fold += base.toLocaleLowerCase("pt-BR");
+  }
+  push();
+  return tokens;
+}
+
+function dropNameTokens(tokens, words, phrases) {
+  const drop = new Array(tokens.length).fill(false);
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (drop[i]) continue;
+    let matched = 0;
+    for (const phrase of phrases) {
+      if (i + phrase.length > tokens.length) continue;
+      if (phrase.every((part, offset) => tokens[i + offset].fold === part)) {
+        matched = phrase.length;
+        break;
+      }
+    }
+    if (matched) {
+      for (let offset = 0; offset < matched; offset += 1) drop[i + offset] = true;
+      i += matched - 1;
+      continue;
+    }
+    if (words.has(tokens[i].fold)) drop[i] = true;
+  }
+  return tokens.filter((_, index) => !drop[index]);
+}
 
 function cleanShortName(raw, type) {
   const original = cleanOfficialName(raw);
   if (!original) return null;
   let text = original;
-  while (/\([^()]*\)/.test(text)) {
-    text = text.replace(/\([^()]*\)/g, " ");
-  }
-  text = text.replace(/\s+/g, " ").trim();
-  text = text.replace(/^the\s+/i, "");
-  if (SHORT_NAME_FUND_TYPES.includes(type)) {
-    FUND_NOISE_PATTERNS.forEach((pattern) => {
-      text = text.replace(pattern, " ");
-    });
-  }
-  LEGAL_SUFFIX_PATTERNS.forEach((pattern) => {
-    text = text.replace(pattern, " ");
-  });
-  text = text.replace(/\s+/g, " ").trim();
-  text = text.replace(/^[\s,\-/–—]+|[\s,\-/–—]+$/g, "").trim();
-  while (/(?:^|\s)(?:&|and)$/i.test(text)) {
-    text = text.replace(/(?:^|\s)(?:&|and)$/i, "").replace(/[\s,\-/–—]+$/g, "").trim();
-  }
-  return text || original;
+  while (/\([^()]*\)/.test(text)) text = text.replace(/\([^()]*\)/g, " ");
+  let tokens = nameTokens(text);
+  if (tokens.length && tokens[0].fold === "the") tokens = tokens.slice(1);
+  if (SHORT_NAME_FUND_TYPES.includes(type)) tokens = dropNameTokens(tokens, FUND_DROP_WORDS, FUND_DROP_PHRASES);
+  tokens = dropNameTokens(tokens, LEGAL_DROP_WORDS, []);
+  while (tokens.length && tokens[tokens.length - 1].fold === "and") tokens.pop();
+  const cleaned = tokens.map((token) => token.raw).join(" ").replace(/^[\s,\-/–—]+|[\s,\-/–—]+$/g, "").trim();
+  return cleaned || original;
 }
 
 function displayName(asset) {
